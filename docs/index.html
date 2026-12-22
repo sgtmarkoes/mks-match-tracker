@@ -428,7 +428,7 @@
     grid-template-columns: 1fr 1fr;
     gap: 16px 40px;
   }
-  .points li { position: relative; padding-left: 18px; color: var(--text); }
+  .points li { position: relative; padding-left: 18px; color: var(--text); overflow-wrap: anywhere; }
   .points li::before {
     content: "";
     position: absolute;
@@ -469,6 +469,7 @@
   }
   .steps strong { font-weight: 600; }
   .steps span { color: var(--text-2); }
+  .steps li > div { min-width: 0; overflow-wrap: anywhere; }
 
   .note {
     margin: 0;
