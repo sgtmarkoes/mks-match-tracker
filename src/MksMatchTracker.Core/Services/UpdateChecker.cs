@@ -10,8 +10,8 @@ namespace MksMatchTracker.Core.Services;
 /// </summary>
 public static class UpdateConfig
 {
-    public const string GitHubOwner = "";
-    public const string GitHubRepo = "";
+    public const string GitHubOwner = "sgtmarkoes";
+    public const string GitHubRepo = "mks-match-tracker";
 
     public static bool IsConfigured =>
         !string.IsNullOrWhiteSpace(GitHubOwner) && !string.IsNullOrWhiteSpace(GitHubRepo);

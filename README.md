@@ -58,20 +58,28 @@ To regenerate the UI preview images in `docs/`:
 dotnet run --project tests/MksMatchTracker.UiSnapshot/MksMatchTracker.UiSnapshot.csproj -c Debug -- docs
 ```
 
+## Download
+
+Showcase page (GitHub Pages): https://sgtmarkoes.github.io/mks-match-tracker/
+
+Direct download of the latest release: https://github.com/sgtmarkoes/mks-match-tracker/releases/latest/download/MksMatchTracker-win-x64.zip
+
 ## Updates and releases (GitHub)
 
-The app checks GitHub Releases on startup and shows an "Update available" banner with a Download button when a newer version exists. The check is skipped while `UpdateConfig.GitHubOwner` / `UpdateConfig.GitHubRepo` in `src/MksMatchTracker.Core/Services/UpdateChecker.cs` are empty.
+The app checks GitHub Releases on startup (`sgtmarkoes/mks-match-tracker`) and shows an "Update available" banner with a Download button when a newer version exists. Settings -> About has a manual "Check for updates" button.
 
 To publish a release:
 
-1. Bump `<Version>` in `src/MksMatchTracker/MksMatchTracker.csproj` (for example `0.2.0` -> `0.3.0`).
+1. Bump `<Version>` in `src/MksMatchTracker/MksMatchTracker.csproj` (for example `0.3.0` -> `0.4.0`).
 2. Publish a self-contained build:
    `dotnet publish src/MksMatchTracker/MksMatchTracker.csproj -c Release -r win-x64 --self-contained true -o dist-release`
-3. Zip the contents of `dist-release` as `MksMatchTracker-win-x64.zip`.
-4. On GitHub, create a release with tag `v0.3.0` (matching the version) and attach the zip.
+3. Zip the contents of `dist-release` as `MksMatchTracker-win-x64.zip` (keep the file name, the showcase download link and the update check rely on it).
+4. On GitHub, create a release with tag `v0.4.0` (matching the version) and attach the zip.
 5. Existing installs see the update on their next start and open the zip download link.
 
-The app reads the latest release from `https://api.github.com/repos/<owner>/<repo>/releases/latest`, compares `tag_name` with its own version, and prefers a `.zip` asset as the download link (falling back to the release page).
+The app reads the latest release from `https://api.github.com/repos/sgtmarkoes/mks-match-tracker/releases/latest`, compares `tag_name` with its own version, and prefers a `.zip` asset as the download link (falling back to the release page).
+
+The showcase page is `docs/index.html`, served by GitHub Pages from the `docs/` folder on `main`.
 
 ## Where data is stored
 
