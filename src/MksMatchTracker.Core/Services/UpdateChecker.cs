@@ -111,6 +111,8 @@ public static class UpdateChecker
             string? downloadUrl = null;
             if (root.TryGetProperty("assets", out JsonElement assets) && assets.ValueKind == JsonValueKind.Array)
             {
+                string? exeUrl = null;
+                string? zipUrl = null;
                 foreach (JsonElement asset in assets.EnumerateArray())
                 {
                     if (asset.ValueKind != JsonValueKind.Object)
@@ -125,12 +127,17 @@ public static class UpdateChecker
                         continue;
                     }
 
-                    if (name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                    if (exeUrl is null && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                     {
-                        downloadUrl = url;
-                        break;
+                        exeUrl = url;
+                    }
+                    else if (zipUrl is null && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                    {
+                        zipUrl = url;
                     }
                 }
+
+                downloadUrl = exeUrl ?? zipUrl;
             }
 
             downloadUrl ??= releasePage;

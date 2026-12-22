@@ -6,6 +6,7 @@ dist-next/
 dist-release/
 dist-old/
 dist-selfcontained/
+dist-single/
 
 # Visual Studio / Rider
 .vs/

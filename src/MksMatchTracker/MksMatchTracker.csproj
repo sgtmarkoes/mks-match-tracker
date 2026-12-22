@@ -12,7 +12,7 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <AssemblyName>MksMatchTracker</AssemblyName>
     <RootNamespace>MksMatchTracker</RootNamespace>
-    <Version>0.3.0</Version>
+    <Version>0.3.1</Version>
     <Product>MKS Match Tracker</Product>
     <AssemblyTitle>MKS Match Tracker</AssemblyTitle>
     <Description>Automatic Rocket League match tracker</Description>

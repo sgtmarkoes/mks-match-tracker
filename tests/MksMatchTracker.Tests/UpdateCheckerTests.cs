@@ -79,6 +79,26 @@ public sealed class UpdateCheckerTests
     }
 
     [Fact]
+    public void ParseReleaseJson_Prefers_Exe_Asset_Over_Zip()
+    {
+        const string json = """
+            {
+              "tag_name": "v0.4.0",
+              "html_url": "https://github.com/example/mks-match-tracker/releases/tag/v0.4.0",
+              "assets": [
+                { "name": "MksMatchTracker-win-x64.zip", "browser_download_url": "https://github.com/example/mks-match-tracker/releases/download/v0.4.0/MksMatchTracker-win-x64.zip" },
+                { "name": "MksMatchTracker.exe", "browser_download_url": "https://github.com/example/mks-match-tracker/releases/download/v0.4.0/MksMatchTracker.exe" }
+              ]
+            }
+            """;
+
+        UpdateCheckResult result = UpdateChecker.ParseReleaseJson(json, new Version(0, 3, 1, 0));
+
+        Assert.True(result.UpdateAvailable);
+        Assert.Equal("https://github.com/example/mks-match-tracker/releases/download/v0.4.0/MksMatchTracker.exe", result.DownloadUrl);
+    }
+
+    [Fact]
     public void ParseReleaseJson_Falls_Back_To_Release_Page_Without_Zip()
     {
         const string json = """
