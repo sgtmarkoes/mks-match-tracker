@@ -131,7 +131,7 @@
   /* Screenshot strip */
   .shots {
     display: grid;
-    grid-template-columns: 1.15fr 1fr;
+    grid-template-columns: 1fr 1fr;
     gap: 16px;
     align-items: start;
   }
@@ -156,7 +156,7 @@
     color: var(--muted);
   }
 
-  .shots-side { display: grid; gap: 16px; }
+  .shot-settings { max-width: 420px; margin: 0 auto; }
 
   /* Sections */
   section { display: flex; flex-direction: column; gap: 16px; }
@@ -289,17 +289,16 @@
       <img src="preview-dashboard.png" alt="MKS Match Tracker dashboard showing win rate, wins, losses, current streak and best win streak" width="625" height="850">
       <figcaption>Overview</figcaption>
     </figure>
-    <div class="shots-side">
-      <figure class="shot">
-        <img src="preview-history.png" alt="Match history list with result, playlist, score and time" width="625" height="850">
-        <figcaption>Match history</figcaption>
-      </figure>
-      <figure class="shot">
-        <img src="preview-settings.png" alt="Settings view with text size, window size, tray, reset and connection options" width="625" height="1222">
-        <figcaption>Settings</figcaption>
-      </figure>
-    </div>
+    <figure class="shot">
+      <img src="preview-history.png" alt="Match history list with result, playlist, score and time" width="625" height="850">
+      <figcaption>Match history</figcaption>
+    </figure>
   </div>
+
+  <figure class="shot shot-settings">
+    <img src="preview-settings.png" alt="Settings view with text size, window size, tray, reset and connection options" width="625" height="1222">
+    <figcaption>Settings</figcaption>
+  </figure>
 
   <section>
     <h2>What it does</h2>
