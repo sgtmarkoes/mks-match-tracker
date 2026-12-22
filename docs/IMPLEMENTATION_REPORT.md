@@ -1,0 +1,137 @@
+# MKS Match Tracker — Implementation Report
+
+Date: 2026-12-22
+Scope: Stage 1 (technical prototype) and Stage 2 (initial application) as requested.
+
+## 1. Summary
+
+MKS Match Tracker is a C# / .NET 9 WPF desktop app that connects to the local Rocket League Stats API over TCP, follows match events, and records one SQLite row per completed match. It shows wins, losses, win rate, current streak and best winning streak, plus a match history view and a settings view. It runs in the background with an optional tray icon and optional start with Windows.
+
+Status of verification:
+
+- **Verified in this environment:** the Stats API config on this PC, the TCP connection/framing/parsing logic (against a local mock server), the tracking rules, SQLite persistence, statistics, settings, the build, the test suite (62/62 passing), and that the published executable starts and logs correctly.
+- **Not verified:** a live Rocket League session. Rocket League was not running while this was built, so real in-game event payloads were not observed. Details in section 7.
+
+## 2. Stage 1 — Stats API findings
+
+Sources: the official Rocket League Stats API documentation (https://www.rocketleague.com/developer/stats-api), the local Rocket League config files, and community references for playlist ids.
+
+### Verified
+
+| Item | Finding |
+| --- | --- |
+| Connection method | Local TCP stream on `127.0.0.1:49123` (config key `Port`). A WebSocket endpoint on `49124` (`WebPort`) also exists; the app uses TCP only. |
+| Config file | `%USERPROFILE%\Documents\My Games\Rocket League\TAGame\Config\TAStatsAPI.ini`, section `[TAGame.MatchStatsExporter_TA]`, keys `Port`, `WebPort`, `PacketSendRate`. `PacketSendRate > 0` enables the API (max 120). Game restart needed after editing. |
+| Config on this PC | `TAStatsAPI.ini` exists with `Port=49123`, `WebPort=49124`, `PacketSendRate=1`. `DefaultStatsAPI.ini` in the game install has the same defaults. |
+| Message format | JSON envelopes `{"Event":"...","Data":{...}}`. `Data` can be a JSON object or a JSON-encoded string. Messages are concatenated on the TCP stream, so the app frames them by brace depth (respecting strings/escapes) before parsing. |
+| Events | `UpdateState`, `MatchCreated`, `MatchInitialized`, `RoundStarted`, `MatchEnded`, `MatchDestroyed`, `ReplayCreated`. |
+| State contents | `UpdateState` carries `Players` (with `PrimaryId`, `Name`, `Shortcut`, `TeamNum`), `Game.Teams` (with `TeamNum`, `Score`), `Game.PlaylistId`, `Game.Target`, `Game.bHasTarget`, `Game.bReplay`, and `MatchGuid`. |
+| Match result | `MatchEnded.WinnerTeamNum` gives the winning team (0 = blue, 1 = orange). Since v2.76 a value of `-1` means no contest. |
+| Match id | `MatchGuid` is only populated for online/LAN matches; offline/local matches have an empty or all-zero guid. |
+| Playlist | `Game.PlaylistId` is available in `UpdateState`; names are mapped from a static table. |
+
+### Not verified (documented limitations, no workaround invented)
+
+1. **Live event payloads.** No Rocket League session was run, so the exact field names, nesting and timing of real events were not observed. The parser is written defensively (case-insensitive property lookup, numeric values accepted as strings, unknown fields ignored, malformed messages skipped without stopping the client), but the first real session is the true test.
+2. **Local player identification.** The documentation describes `Game.Target` as the current view target, which is normally the local player, and there is no documented explicit "this is me" flag. The app:
+   - prefers an undocumented `bLocalPlayer` / `IsLocalPlayer` player flag if the game sends one (only when exactly one player has it, or it agrees with the target),
+   - otherwise uses the remembered `PrimaryId` from earlier matches (stored in `settings.json`),
+   - otherwise uses `Game.Target` matched to a player by `Shortcut`, `Name` and `TeamNum`.
+   Once a match's local player is locked, later target changes (for example spectating) do not switch it. If no local player can be identified, the match is skipped rather than guessed.
+3. **Playlist names.** Ids 1–4, 6, 10, 11, 13, 15–23, 25–30 and 34 come from community-maintained tables (BakkesMod / rlapi enums). Ids 12 ("Ranked Solo Standard"), 24 ("LAN Match") and 26 ("FaceIt") are included for completeness but were not confirmed against an authoritative source, and some names for ids 15–30 differ between community sources. Unknown ids are shown as `Playlist <id>`.
+4. **Offline / private matches.** Because `MatchGuid` is empty for offline matches, the app keys them per session (`offline:<session>:<n>`). Duplicate protection for offline matches therefore relies on the in-memory handled-key set and a 10-second cooldown after a recorded offline match, not on a game-provided id. If `MatchEnded` is not sent for offline matches, they will not be recorded.
+5. **Rocket League executable name.** The process watcher matches processes named `RocketLeague` (case-insensitive). The game install on this PC is at `C:\Program Files (x86)\Steam\steamapps\common\rocketleague`, but the executable file itself was not located/run, so the process name was not confirmed against a running game.
+6. **Spectating / replay behaviour.** `ReplayCreated` and `Game.bReplay` are treated as replay playback and never recorded. Whether the game also emits `MatchEnded` during replay playback or when spectating another player's match could not be verified; the tracker ignores `MatchEnded` while in a replay session and skips matches where the local player is not identified.
+
+## 3. Architecture and dependency decisions
+
+| Decision | Reason |
+| --- | --- |
+| C# / .NET 9, WPF for the UI | Native Windows, no runtime to bundle for a framework-dependent build, full control over the frameless window and styling. |
+| `Microsoft.Data.Sqlite` 9.0.0 (Core only) | The single third-party runtime dependency. Official Microsoft ADO.NET provider for SQLite; brings SQLitePCLRaw + `e_sqlite3.dll`. No ORM, no EF Core. |
+| WinForms `NotifyIcon` for the tray | Reuses the WinForms assembly already part of the Windows Desktop runtime; avoids a third-party tray library. Only `TrayIconService` uses it. |
+| xUnit for tests | Test-only dependency, not shipped. |
+| TCP only (no WebSocket) | The TCP stream carries the same events and needs no extra client library. |
+| Core library separate from the WPF app | All tracking, parsing, storage and settings logic is testable without a UI. |
+| No BakkesMod, no cloud, no accounts | As required. |
+| Settings in `settings.json`, data in SQLite | Settings are tiny and human-readable; matches live in SQLite with a UNIQUE key. |
+
+## 4. Tracking rules (how uncertain matches are handled)
+
+A record is written only when **all** of these hold:
+
+- A match is active (opened by `UpdateState`, `MatchCreated`, `MatchInitialized` or `RoundStarted`).
+- `MatchEnded` arrives for that match, with `WinnerTeamNum` equal to 0 or 1.
+- The local player was identified with a valid team (0 or 1).
+- The match key has not been recorded before.
+
+Skipped and never counted as a loss:
+
+- `WinnerTeamNum` missing, `-1` (no contest) or any value other than 0/1.
+- `MatchEnded` with no active match, or for a different `MatchGuid` than the active match.
+- Replay playback (`ReplayCreated`, `Game.bReplay`).
+- Matches where the local player could not be identified.
+- Duplicate `MatchEnded` for the same match (in-memory set + SQLite UNIQUE constraint on `MatchKey`).
+- Matches abandoned without `MatchEnded` (for example quitting to the menu) — `MatchDestroyed` simply clears the active match.
+
+Win/loss is `WinnerTeamNum == localPlayer.TeamNum`. Scores are stored from the local player's perspective when team scores were seen.
+
+## 5. SQLite schema
+
+```sql
+CREATE TABLE IF NOT EXISTS Matches (
+    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+    MatchKey TEXT NOT NULL UNIQUE,
+    MatchGuid TEXT NULL,
+    PlayedAtUtc TEXT NOT NULL,
+    Outcome TEXT NOT NULL CHECK (Outcome IN ('Win','Loss')),
+    PlaylistId INTEGER NULL,
+    PlaylistName TEXT NULL,
+    PlayerName TEXT NULL,
+    LocalTeam INTEGER NULL,
+    OpponentTeam INTEGER NULL,
+    WinnerTeamNum INTEGER NULL,
+    TeamScore INTEGER NULL,
+    OpponentScore INTEGER NULL,
+    IsCounted INTEGER NOT NULL DEFAULT 1,
+    CreatedAtUtc TEXT NOT NULL
+);
+```
+
+- `MatchKey` UNIQUE prevents duplicate records at the database level.
+- `IsCounted` lets "Reset all statistics" zero the stats while keeping history visible: existing rows are set to `IsCounted = 0`, new matches count again.
+- "Clear match history" deletes all rows, which also resets all statistics.
+- Database file: `%LocalAppData%\MKSMatchTracker\matches.db` (WAL journal mode).
+
+## 6. Application
+
+- **Window:** frameless WPF window with a custom title bar (app icon, title, settings shortcut, minimize, maximize/restore, close), drag to move, double-click title bar to maximize, Escape returns to the dashboard. No OS borders, dark charcoal background, thin separators, green for wins, red for losses, no gradients or animations.
+- **Sizes:** Compact 400×580, Default 500×680, Large 620×800 (clamped to the work area). Text sizes Small / Normal / Large scale the font resources.
+- **Dashboard:** a win-rate hero card (large percentage, flat green/red proportion bar, colour-coded "N wins · M losses" line), then two colour-coded tiles side by side: **WINS** (green tint/border, green number) and **LOSSES** (red tint/border, red number), then two streak tiles: **CURRENT WIN/LOSS STREAK** (tile tinted green or red to match the streak, label switches between win and loss, "N wins/losses in a row" detail; neutral with "No matches yet" when empty) and **BEST WIN STREAK** (green tint, "N wins in a row"). Below them a "Last match" row with a tinted WIN/LOSS badge. The header has a small **Reset stats** button (same confirmation and behaviour as Reset all statistics in Settings) and the Match history button. The status strip shows "Rocket League running · Establishing connection..." on the left and "Connecting..." on the right while Rocket League is running but the API is not connected yet; the right side reads "Connected", "Disconnected" or "Disabled" otherwise, and the left switches to "Rocket League running · Waiting for a match" once connected.
+- **History:** secondary view listing recorded matches newest first (result, playlist, score, date/time), with a back button. It does not dominate the main interface.
+- **Settings:** text size, window size, start with Windows (HKCU `Run` key), minimize to system tray, clear match history (confirmation dialog), reset all statistics (confirmation dialog), and a connection section showing the Stats API port, config path, whether the API is enabled, and the database path. When the Stats API is not enabled, an **Enable Stats API** button (also offered as an "Enable" hint on the dashboard) asks for confirmation and then sets `PacketSendRate=1` in `TAStatsAPI.ini` (creating the file/section with defaults if missing, keeping all other lines); Rocket League must then be restarted. The user can still edit the file manually instead.
+- **Updates:** on startup the app asks GitHub Releases for the latest release (skipped until `UpdateConfig.GitHubOwner`/`GitHubRepo` are filled in). If the release tag is newer than the app version, the dashboard shows an "Update available: vX.Y.Z" banner with a Download button that opens the release asset (zip) or release page in the browser; Settings → About shows the current version, a "Check for updates" button and the result. The check never downloads or replaces files itself, and failures are silent unless triggered manually. URLs are only opened when they are HTTPS GitHub hosts.
+- **Tray:** when "Minimize to system tray" is on, minimizing hides the window to a tray icon with Open / Exit. Closing the window with the X always exits the app.
+- **Background behaviour:** the app starts tracking as soon as the window loads; it polls for the Rocket League process every 2 seconds and retries the Stats API connection every 2 seconds while no connection is open.
+
+Previews: `docs/preview-dashboard.png`, `docs/preview-history.png`, `docs/preview-settings.png` (rendered from the real WPF views with sample data by `tests/MksMatchTracker.UiSnapshot`).
+
+## 7. Verification performed
+
+| Check | Result |
+| --- | --- |
+| `dotnet build MksMatchTracker.sln -c Release` | Succeeded, 0 warnings, 0 errors. |
+| `dotnet test tests/MksMatchTracker.Tests` | 62 passed, 0 failed. |
+| Test coverage | JSON framing (split, concatenated, braces in strings, noise), event parsing (object and string `Data`, malformed input), Stats API client against a loopback TCP server (fragmented and concatenated messages, reconnect, malformed message recovery), config loading (enabled, disabled, missing file/section), playlist mapping, SQLite repository (insert, duplicate key, ordering, persistence across reopen, clear history, reset statistics), stats calculator (win rate, current win/loss streak, best streak, empty), match tracker (win/loss for both teams, playlist and score, target-based local player, remembered PrimaryId, target change mid-match, missing local player, missing winner, no contest, incomplete match, replay, duplicate `MatchEnded`, offline match, post-match updates), settings persistence and corrupt-file fallback. |
+| UI previews | Rendered and inspected: dashboard, history and settings views show the expected stats, colors, selected options and full settings panel. |
+| Published build | `dotnet publish -c Release -r win-x64 --self-contained false -o dist` produced `dist\MksMatchTracker.exe`. Launched it: process started, created `%LocalAppData%\MKSMatchTracker\matches.db` and `app.log`; the log recorded `Starting. Stats API port 49123, config found=True, enabled=True.` and a connection attempt that was refused because Rocket League was not running (expected). Process was then terminated. |
+| Live Rocket League session | **Not performed** — Rocket League was not running. |
+
+## 8. What remains unverified / next step for the user
+
+1. Start Rocket League with `PacketSendRate=1` and play one online match; confirm the dashboard shows the match and the History view lists it with the right playlist and score.
+2. Confirm the local player is identified correctly in your usual playlists (the app remembers your `PrimaryId` after the first match).
+3. Confirm offline/private matches behave as expected (see limitation 4).
+4. Check the playlist names shown for the modes you play (see limitation 3).
+
+If a live match is not recorded, `%LocalAppData%\MKSMatchTracker\app.log` records connection state and skipped-match reasons (for example "local player was not identified" or "no contest or uncertain winner").

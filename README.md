@@ -1,0 +1,129 @@
+# MKS Match Tracker
+
+A lightweight Windows desktop utility that records your Rocket League match results automatically, using the official Rocket League Stats API. No BakkesMod, no cloud service, no account. Everything is stored locally in SQLite.
+
+![Dashboard](docs/preview-dashboard.png)
+
+## Requirements
+
+- Windows 10 or 11 (x64)
+- To build: .NET 9 SDK
+- To run the published build: .NET 9 Desktop Runtime (or build self-contained, see below)
+- Rocket League with the Stats API enabled (see below)
+
+## Enable the Rocket League Stats API
+
+MKS Match Tracker reads the same local Stats API that Rocket League exposes on `127.0.0.1`.
+
+1. Open `%USERPROFILE%\Documents\My Games\Rocket League\TAGame\Config\TAStatsAPI.ini`
+   (if it does not exist, copy `DefaultStatsAPI.ini` from the same folder to `TAStatsAPI.ini`).
+2. Make sure the file contains:
+
+   ```ini
+   [TAGame.MatchStatsExporter_TA]
+   Port=49123
+   WebPort=49124
+   PacketSendRate=1
+   ```
+
+   `PacketSendRate` must be greater than 0 for the API to be enabled (maximum 120).
+3. Restart Rocket League after changing the file.
+
+The Settings view in the app shows whether the config was found, which port is used and whether the API is enabled.
+
+## Build and run
+
+```bash
+# Build everything
+dotnet build MksMatchTracker.sln -c Release
+
+# Run from source
+dotnet run --project src/MksMatchTracker/MksMatchTracker.csproj -c Release
+
+# Run the automated tests
+dotnet test tests/MksMatchTracker.Tests/MksMatchTracker.Tests.csproj
+
+# Publish a framework-dependent build to dist/
+dotnet publish src/MksMatchTracker/MksMatchTracker.csproj -c Release -r win-x64 --self-contained false -o dist
+
+# Optional: self-contained single-folder build (no .NET runtime needed on the target PC)
+dotnet publish src/MksMatchTracker/MksMatchTracker.csproj -c Release -r win-x64 --self-contained true -o dist-selfcontained
+```
+
+The published executable is `dist\MksMatchTracker.exe`.
+
+To regenerate the UI preview images in `docs/`:
+
+```bash
+dotnet run --project tests/MksMatchTracker.UiSnapshot/MksMatchTracker.UiSnapshot.csproj -c Debug -- docs
+```
+
+## Updates and releases (GitHub)
+
+The app checks GitHub Releases on startup and shows an "Update available" banner with a Download button when a newer version exists. The check is skipped while `UpdateConfig.GitHubOwner` / `UpdateConfig.GitHubRepo` in `src/MksMatchTracker.Core/Services/UpdateChecker.cs` are empty.
+
+To publish a release:
+
+1. Bump `<Version>` in `src/MksMatchTracker/MksMatchTracker.csproj` (for example `0.2.0` -> `0.3.0`).
+2. Publish a self-contained build:
+   `dotnet publish src/MksMatchTracker/MksMatchTracker.csproj -c Release -r win-x64 --self-contained true -o dist-release`
+3. Zip the contents of `dist-release` as `MksMatchTracker-win-x64.zip`.
+4. On GitHub, create a release with tag `v0.3.0` (matching the version) and attach the zip.
+5. Existing installs see the update on their next start and open the zip download link.
+
+The app reads the latest release from `https://api.github.com/repos/<owner>/<repo>/releases/latest`, compares `tag_name` with its own version, and prefers a `.zip` asset as the download link (falling back to the release page).
+
+## Where data is stored
+
+| File | Location |
+| --- | --- |
+| Match database | `%LocalAppData%\MKSMatchTracker\matches.db` |
+| Settings | `%LocalAppData%\MKSMatchTracker\settings.json` |
+| Log | `%LocalAppData%\MKSMatchTracker\app.log` |
+
+Deleting the folder resets the app completely.
+
+## Project structure
+
+```
+MksMatchTracker.sln
+src/
+  MksMatchTracker.Core/            Platform-independent logic (net9.0)
+    Models/                        MatchRecord, DashboardStats, AppSettings, Stats API event DTOs
+    Services/
+      StatsApiConfig.cs            Reads TAStatsAPI.ini / DefaultStatsAPI.ini
+      JsonObjectFramer.cs          Splits concatenated JSON objects from the TCP stream
+      StatsEventParser.cs          Parses {"Event","Data"} envelopes
+      StatsApiClient.cs            TCP client for 127.0.0.1:49123 with reconnect
+      RocketLeagueProcessWatcher.cs  Detects whether Rocket League is running
+      MatchTracker.cs              Event -> at most one match record per completed match
+      MatchRepository.cs           SQLite storage (Microsoft.Data.Sqlite)
+      StatsCalculator.cs           Wins, losses, win rate, current streak, best win streak
+      SettingsService.cs           settings.json load/save
+      StartupService.cs            HKCU Run key for "Start with Windows"
+      PlaylistCatalog.cs           Playlist id -> name
+      AppPaths.cs, AppLog.cs       Data paths and simple file log
+  MksMatchTracker/                 WPF app (net9.0-windows)
+    MainWindow.xaml(.cs)           Frameless window, dashboard / history / settings views
+    Themes/Theme.xaml              Colors, brushes, control styles
+    TrayIconService.cs             System tray icon and menu (WinForms NotifyIcon)
+    ConfirmDialog.xaml(.cs)        In-app confirmation dialog
+    App.xaml(.cs), AppServices.cs  Startup wiring
+    Assets/app.ico                 Application icon
+tests/
+  MksMatchTracker.Tests/           xUnit tests (62 tests)
+  MksMatchTracker.UiSnapshot/      Renders the three views to PNG for visual checks
+docs/
+  IMPLEMENTATION_REPORT.md         Findings, decisions, verified vs unverified list
+  preview-*.png                    UI previews
+```
+
+## How tracking works (short version)
+
+1. The app watches for the Rocket League process and connects to the Stats API on `127.0.0.1:49123` (port from config), reconnecting automatically.
+2. `UpdateState` / `MatchCreated` / `MatchInitialized` / `RoundStarted` events open an active match and track teams, scores, playlist and the local player.
+3. The local player is identified from the game's view target (`Game.Target`), an optional local-player flag if the game provides one, or the previously remembered player id.
+4. Only `MatchEnded` with a valid winner team (0 or 1) and an identified local player creates a record. No-contest (`WinnerTeamNum = -1`), replay playback, abandoned matches and matches without a known local player are skipped, never counted as losses.
+5. Each record has a unique key (`guid:<MatchGuid>` for online/LAN matches, a per-session key for offline matches), so duplicates are rejected both in memory and by a UNIQUE constraint in SQLite.
+
+See `docs/IMPLEMENTATION_REPORT.md` for the full list of what was verified against the API documentation and what remains unverified.

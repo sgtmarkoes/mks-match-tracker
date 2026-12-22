@@ -1,0 +1,110 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using MksMatchTracker.Core.Models;
+
+namespace MksMatchTracker.Core.Services;
+
+public sealed class SettingsService
+{
+    private static readonly JsonSerializerOptions SerializerOptions = new()
+    {
+        WriteIndented = true,
+        PropertyNameCaseInsensitive = true,
+        Converters = { new JsonStringEnumConverter() }
+    };
+
+    private readonly object _gate = new();
+    private readonly string _path;
+    private AppSettings _current;
+
+    public SettingsService(string path)
+    {
+        _path = path;
+        _current = LoadFromDisk();
+    }
+
+    public AppSettings Current
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _current.Clone();
+            }
+        }
+    }
+
+    public bool Update(Action<AppSettings> change)
+    {
+        lock (_gate)
+        {
+            change(_current);
+            return SaveLocked();
+        }
+    }
+
+    public bool Save()
+    {
+        lock (_gate)
+        {
+            return SaveLocked();
+        }
+    }
+
+    private AppSettings LoadFromDisk()
+    {
+        try
+        {
+            if (!File.Exists(_path))
+            {
+                return new AppSettings();
+            }
+
+            string json = File.ReadAllText(_path);
+            var loaded = JsonSerializer.Deserialize<AppSettings>(json, SerializerOptions);
+            if (loaded is null)
+            {
+                return new AppSettings();
+            }
+
+            loaded.LocalPlayerPrimaryId ??= string.Empty;
+            if (!Enum.IsDefined(loaded.TextSize))
+            {
+                loaded.TextSize = TextSizeOption.Normal;
+            }
+
+            if (!Enum.IsDefined(loaded.WindowSize))
+            {
+                loaded.WindowSize = WindowSizeOption.Default;
+            }
+
+            return loaded;
+        }
+        catch
+        {
+            return new AppSettings();
+        }
+    }
+
+    private bool SaveLocked()
+    {
+        try
+        {
+            string? directory = Path.GetDirectoryName(_path);
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            string json = JsonSerializer.Serialize(_current, SerializerOptions);
+            string tempPath = _path + ".tmp";
+            File.WriteAllText(tempPath, json);
+            File.Move(tempPath, _path, true);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+}
