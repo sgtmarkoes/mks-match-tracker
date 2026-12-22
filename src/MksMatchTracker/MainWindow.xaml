@@ -781,7 +781,7 @@
                                                     Click="OverlaySizeLarge_Click" />
                                         </StackPanel>
                                     </Grid>
-                                    <TextBlock Text="The overlay appears over Rocket League while the game is in the foreground and hides when you switch to another app. Drag it to move it, drag its bottom-right corner to resize it; it switches to a 2×2 layout when it is taller than it is wide. Lower opacity values make it more transparent. Position, size and opacity are remembered."
+                                    <TextBlock Text="The overlay appears over Rocket League while the game is in the foreground and hides when you switch to another app. Drag it to move it, drag its bottom-right corner to resize it; it switches to a 2×2 layout when it is taller than it is wide. Lower opacity values make it more transparent. Position, size and opacity are remembered. Rocket League must be in Borderless mode for the overlay to appear over the game; exclusive fullscreen blocks every normal window."
                                                Style="{StaticResource SmallMutedStyle}"
                                                Margin="0,8,0,0"
                                                TextWrapping="Wrap" />

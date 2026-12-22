@@ -25,6 +25,10 @@ public partial class OverlayWindow : Window
     private const int WsExToolWindow = 0x00000080;
     private const int WsExNoActivate = 0x08000000;
     private const double CompactAspectThreshold = 3.0;
+    private static readonly IntPtr HwndTopmost = new(-1);
+    private const uint SwpNoSize = 0x0001;
+    private const uint SwpNoMove = 0x0002;
+    private const uint SwpNoActivate = 0x0010;
 
     private readonly SettingsService _settings;
     private bool _dragging;
@@ -98,6 +102,21 @@ public partial class OverlayWindow : Window
         if (!IsVisible)
         {
             Show();
+        }
+
+        EnsureTopmost();
+    }
+
+    /// <summary>
+    /// Re-asserts the topmost z-order. In flip-model fullscreen (Windows fullscreen optimizations) the
+    /// game window is placed in a high z-band, so the overlay has to be pushed back to the top.
+    /// </summary>
+    public void EnsureTopmost()
+    {
+        IntPtr handle = new WindowInteropHelper(this).Handle;
+        if (handle != IntPtr.Zero)
+        {
+            SetWindowPos(handle, HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate);
         }
     }
 
@@ -349,4 +368,7 @@ public partial class OverlayWindow : Window
 
     [DllImport("user32.dll")]
     private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint flags);
 }

@@ -35,6 +35,7 @@ public partial class MainWindow : Window
 
     private OverlayWindow? _overlay;
     private DispatcherTimer? _overlaySyncTimer;
+    private bool _exclusiveFullscreenNotified;
 
     private static readonly HttpClient UpdateHttpClient = new() { Timeout = TimeSpan.FromSeconds(8) };
 
@@ -589,6 +590,7 @@ public partial class MainWindow : Window
         if (!_gameRunning || !RocketLeagueWindow.TryGetBounds(out Int32Rect gameBoundsPx, out IntPtr gameHandle))
         {
             _overlay.Hide();
+            _exclusiveFullscreenNotified = false;
             return;
         }
 
@@ -596,8 +598,23 @@ public partial class MainWindow : Window
         if (!RocketLeagueWindow.IsForeground(gameHandle, mksHandle))
         {
             _overlay.Hide();
+            _exclusiveFullscreenNotified = false;
             return;
         }
+
+        if (RocketLeagueWindow.IsExclusiveFullscreen())
+        {
+            _overlay.Hide();
+            if (!_exclusiveFullscreenNotified)
+            {
+                _exclusiveFullscreenNotified = true;
+                NotifyOverlayExclusiveFullscreen();
+            }
+
+            return;
+        }
+
+        _exclusiveFullscreenNotified = false;
 
         double scale = RocketLeagueWindow.GetDpiScale(gameHandle);
         var gameBounds = new Rect(
@@ -606,6 +623,16 @@ public partial class MainWindow : Window
             gameBoundsPx.Width / scale,
             gameBoundsPx.Height / scale);
         _overlay.ShowWithin(gameBounds);
+    }
+
+    private void NotifyOverlayExclusiveFullscreen()
+    {
+        const string message =
+            "Rocket League is in exclusive fullscreen, so the overlay cannot be drawn over it. " +
+            "Switch to Borderless (Settings → Video → Window Mode); it fills the screen the same way and lets the overlay show.";
+        AppLog.Write("Overlay: " + message);
+        ShowDashboardNotice(message);
+        ShowSettingsNotice(message);
     }
 
     private void UpdateOverlayOptionsVisibility()

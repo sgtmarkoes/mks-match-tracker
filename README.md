@@ -43,7 +43,9 @@ Settings → **MKS Mini Overlay** switches on a small always-on-top window that 
 - Position, size and opacity are saved in `settings.json` and restored on the next start; **Reset position** puts it back in the top-right corner of the game window.
 - It updates automatically whenever a match is recorded, from the same local data as the dashboard.
 
-The overlay is an ordinary WPF window that floats above other windows. It does not inject into Rocket League, read the game's memory, modify game files or hook anything — it only reads the local Stats API the app already uses and asks Windows where the Rocket League window is. Exclusive full-screen mode can hide any normal window; use borderless/windowed mode if the overlay is not visible.
+The overlay is an ordinary WPF window that floats above other windows. It does not inject into Rocket League, read the game's memory, modify game files or hook anything — it only reads the local Stats API the app already uses and asks Windows where the Rocket League window is.
+
+**Fullscreen:** Rocket League's "Fullscreen" mode is exclusive fullscreen, which bypasses the Windows desktop compositor, so no normal window (including this overlay) can be drawn over it. Use **Borderless** in Rocket League's Video settings: it fills the screen the same way and the overlay works. When the app detects exclusive fullscreen it hides the overlay and shows a notice explaining this.
 
 ## Build and run
 
