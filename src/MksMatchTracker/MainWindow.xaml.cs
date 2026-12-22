@@ -32,6 +32,8 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<MatchRowViewModel> _history = new();
     private readonly TrayIconService _tray;
 
+    private OverlayWindow? _overlay;
+
     private static readonly HttpClient UpdateHttpClient = new() { Timeout = TimeSpan.FromSeconds(8) };
 
     private DispatcherTimer? _dashboardNoticeTimer;
@@ -116,6 +118,11 @@ public partial class MainWindow : Window
         RefreshAll();
         RefreshSettingsInfo();
         UpdateStatus();
+
+        if (_settings.OverlayEnabled)
+        {
+            ShowOverlay();
+        }
 
         if (_settings.MinimizeToTray)
         {
@@ -250,6 +257,8 @@ public partial class MainWindow : Window
         _services.Tracker.StatusChanged -= OnTrackerStatusChanged;
         _services.StatsClient.StateChanged -= OnApiStateChanged;
         _services.ProcessWatcher.RunningChanged -= OnGameRunningChanged;
+        _overlay?.Close();
+        _overlay = null;
         _tray.Dispose();
         _services.Dispose();
     }
@@ -446,6 +455,103 @@ public partial class MainWindow : Window
         ShowSettingsNotice(enabled ? "Minimize to system tray enabled." : "Minimize to system tray disabled.");
     }
 
+    private void OverlayToggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (_initializing)
+        {
+            return;
+        }
+
+        bool enabled = OverlayToggle.IsChecked == true;
+        _settings.OverlayEnabled = enabled;
+        _services.Settings.Update(settings => settings.OverlayEnabled = enabled);
+
+        if (enabled)
+        {
+            ShowOverlay();
+        }
+        else
+        {
+            HideOverlay();
+        }
+
+        UpdateOverlayOptionsVisibility();
+        ShowSettingsNotice(enabled
+            ? "Mini overlay enabled. Drag it to move it, drag its corner to resize it."
+            : "Mini overlay disabled.");
+    }
+
+    private void OverlayOpacitySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_initializing)
+        {
+            return;
+        }
+
+        double opacity = Math.Clamp(
+            OverlayOpacitySlider.Value / 100.0,
+            AppSettings.MinOverlayOpacity,
+            AppSettings.MaxOverlayOpacity);
+        OverlayOpacityValueText.Text = FormatOpacity(opacity);
+        _settings.OverlayOpacity = opacity;
+        _services.Settings.Update(settings => settings.OverlayOpacity = opacity);
+        _overlay?.SetOpacity(opacity);
+    }
+
+    private void ResetOverlayPositionButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_overlay is not null)
+        {
+            _overlay.ResetPosition();
+        }
+        else
+        {
+            _services.Settings.Update(settings =>
+            {
+                settings.OverlayLeft = null;
+                settings.OverlayTop = null;
+            });
+        }
+
+        ShowSettingsNotice("Overlay position reset.");
+    }
+
+    private void ShowOverlay()
+    {
+        if (_overlay is null)
+        {
+            _overlay = new OverlayWindow(_services.Settings);
+        }
+
+        _overlay.UpdateStats(ComputeStats());
+        _overlay.Show();
+    }
+
+    private void HideOverlay()
+    {
+        _overlay?.Hide();
+    }
+
+    private void UpdateOverlayOptionsVisibility()
+    {
+        OverlayOptionsPanel.Visibility = _settings.OverlayEnabled ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private static string FormatOpacity(double opacity)
+    {
+        return Math.Round(opacity * 100).ToString(CultureInfo.InvariantCulture) + "%";
+    }
+
+    private DashboardStats ComputeStats()
+    {
+        List<MatchOutcome> outcomes = _services.Repository.GetMatches()
+            .Where(match => match.IsCounted)
+            .Reverse()
+            .Select(match => match.Outcome)
+            .ToList();
+        return StatsCalculator.Compute(outcomes);
+    }
+
     private void ClearHistoryButton_Click(object sender, RoutedEventArgs e)
     {
         bool confirmed = ConfirmDialog.Show(
@@ -572,6 +678,11 @@ public partial class MainWindow : Window
 
         StartWithWindowsToggle.IsChecked = _settings.StartWithWindows;
         MinimizeToTrayToggle.IsChecked = _settings.MinimizeToTray;
+
+        OverlayToggle.IsChecked = _settings.OverlayEnabled;
+        OverlayOpacitySlider.Value = Math.Round(_settings.OverlayOpacity * 100);
+        OverlayOpacityValueText.Text = FormatOpacity(_settings.OverlayOpacity);
+        UpdateOverlayOptionsVisibility();
     }
 
     private static void ApplyTextSize(TextSizeOption option)
@@ -681,8 +792,9 @@ public partial class MainWindow : Window
     private void RefreshAll()
     {
         IReadOnlyList<MatchRecord> matches = _services.Repository.GetMatches();
-        UpdateDashboard(matches);
+        DashboardStats stats = UpdateDashboard(matches);
         UpdateHistory(matches);
+        _overlay?.UpdateStats(stats);
     }
 
     private void RefreshDashboard()
@@ -695,7 +807,7 @@ public partial class MainWindow : Window
         UpdateHistory(_services.Repository.GetMatches());
     }
 
-    private void UpdateDashboard(IReadOnlyList<MatchRecord> matches)
+    private DashboardStats UpdateDashboard(IReadOnlyList<MatchRecord> matches)
     {
         List<MatchOutcome> outcomes = matches
             .Where(match => match.IsCounted)
@@ -764,7 +876,7 @@ public partial class MainWindow : Window
             LastResultBadge.BorderBrush = GetBrush("BorderBrush");
             LastMatchText.Text = "No matches recorded yet.";
             LastMatchTime.Text = string.Empty;
-            return;
+            return stats;
         }
 
         bool win = last.Outcome == MatchOutcome.Win;
@@ -781,6 +893,7 @@ public partial class MainWindow : Window
 
         LastMatchText.Text = details;
         LastMatchTime.Text = MatchRowViewModel.FormatPlayedTime(last.PlayedAtUtc.ToLocalTime());
+        return stats;
     }
 
     private void UpdateWinLossBar(int wins, int losses)

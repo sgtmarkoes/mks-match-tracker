@@ -711,6 +711,68 @@
                             </Grid>
                         </Border>
 
+                        <TextBlock Text="OVERLAY" Style="{StaticResource SectionLabelStyle}" Margin="0,24,0,0" />
+
+                        <Border BorderBrush="{StaticResource SeparatorBrush}" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,14,0,0">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                        <TextBlock Text="MKS Mini Overlay" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                        <TextBlock Text="Show a small always-on-top stats window over Rocket League. It is a normal Windows window; nothing is injected into the game."
+                                                   Style="{StaticResource SmallMutedStyle}"
+                                                   Margin="0,3,0,0"
+                                                   TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <CheckBox x:Name="OverlayToggle"
+                                              Grid.Column="1"
+                                              Style="{StaticResource ToggleSwitchStyle}"
+                                              VerticalAlignment="Center"
+                                              Click="OverlayToggle_Click" />
+                                </Grid>
+
+                                <StackPanel x:Name="OverlayOptionsPanel" Margin="0,14,0,0" Visibility="Collapsed">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0"
+                                                   Text="Opacity"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock x:Name="OverlayOpacityValueText"
+                                                   Grid.Column="1"
+                                                   Text="90%"
+                                                   Style="{StaticResource SmallMutedStyle}"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                    <Slider x:Name="OverlayOpacitySlider"
+                                            Style="{StaticResource OverlaySliderStyle}"
+                                            Minimum="30"
+                                            Maximum="100"
+                                            SmallChange="5"
+                                            LargeChange="10"
+                                            Margin="0,6,0,0"
+                                            ValueChanged="OverlayOpacitySlider_ValueChanged" />
+                                    <TextBlock Text="Lower values make the overlay more transparent. Drag the overlay to move it and drag its bottom-right corner to resize it. Position, size and opacity are remembered."
+                                               Style="{StaticResource SmallMutedStyle}"
+                                               Margin="0,8,0,0"
+                                               TextWrapping="Wrap" />
+                                    <Button x:Name="ResetOverlayPositionButton"
+                                            Content="Reset position"
+                                            Style="{StaticResource GhostButtonStyle}"
+                                            HorizontalAlignment="Left"
+                                            Margin="-8,8,0,0"
+                                            Click="ResetOverlayPositionButton_Click" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
                         <TextBlock Text="DATA" Style="{StaticResource SectionLabelStyle}" Margin="0,24,0,0" />
 
                         <Border BorderBrush="{StaticResource SeparatorBrush}" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,14,0,0">

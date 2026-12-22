@@ -58,6 +58,94 @@ public sealed class SettingsServiceTests
         Assert.Equal(TextSizeOption.Normal, service.Current.TextSize);
         Assert.Equal(WindowSizeOption.Default, service.Current.WindowSize);
     }
+
+    [Fact]
+    public void Overlay_Defaults_Are_Sane()
+    {
+        using var temp = new TempDirectory();
+        var service = new SettingsService(Path.Combine(temp.Path, "settings.json"));
+
+        AppSettings settings = service.Current;
+
+        Assert.False(settings.OverlayEnabled);
+        Assert.Null(settings.OverlayLeft);
+        Assert.Null(settings.OverlayTop);
+        Assert.Equal(AppSettings.DefaultOverlayWidth, settings.OverlayWidth);
+        Assert.Equal(AppSettings.DefaultOverlayHeight, settings.OverlayHeight);
+        Assert.Equal(AppSettings.DefaultOverlayOpacity, settings.OverlayOpacity);
+    }
+
+    [Fact]
+    public void Overlay_Settings_Persist_And_Reload()
+    {
+        using var temp = new TempDirectory();
+        string path = Path.Combine(temp.Path, "settings.json");
+        var service = new SettingsService(path);
+
+        Assert.True(service.Update(settings =>
+        {
+            settings.OverlayEnabled = true;
+            settings.OverlayLeft = 120.5;
+            settings.OverlayTop = 48.25;
+            settings.OverlayWidth = 360;
+            settings.OverlayHeight = 96;
+            settings.OverlayOpacity = 0.65;
+        }));
+
+        var reloaded = new SettingsService(path);
+        AppSettings current = reloaded.Current;
+        Assert.True(current.OverlayEnabled);
+        Assert.Equal(120.5, current.OverlayLeft);
+        Assert.Equal(48.25, current.OverlayTop);
+        Assert.Equal(360, current.OverlayWidth);
+        Assert.Equal(96, current.OverlayHeight);
+        Assert.Equal(0.65, current.OverlayOpacity);
+    }
+
+    [Fact]
+    public void Overlay_Settings_Are_Clamped_On_Load()
+    {
+        using var temp = new TempDirectory();
+        string path = Path.Combine(temp.Path, "settings.json");
+        File.WriteAllText(path, """
+            {
+              "OverlayEnabled": true,
+              "OverlayWidth": 5000,
+              "OverlayHeight": 1,
+              "OverlayOpacity": 9.5
+            }
+            """);
+
+        AppSettings current = new SettingsService(path).Current;
+
+        Assert.True(current.OverlayEnabled);
+        Assert.Equal(AppSettings.MaxOverlayWidth, current.OverlayWidth);
+        Assert.Equal(AppSettings.MinOverlayHeight, current.OverlayHeight);
+        Assert.Equal(AppSettings.MaxOverlayOpacity, current.OverlayOpacity);
+    }
+
+    [Fact]
+    public void Clone_Copies_Overlay_Settings()
+    {
+        var settings = new AppSettings
+        {
+            OverlayEnabled = true,
+            OverlayLeft = 10,
+            OverlayTop = 20,
+            OverlayWidth = 320,
+            OverlayHeight = 80,
+            OverlayOpacity = 0.5
+        };
+
+        AppSettings clone = settings.Clone();
+
+        Assert.True(clone.OverlayEnabled);
+        Assert.Equal(10, clone.OverlayLeft);
+        Assert.Equal(20, clone.OverlayTop);
+        Assert.Equal(320, clone.OverlayWidth);
+        Assert.Equal(80, clone.OverlayHeight);
+        Assert.Equal(0.5, clone.OverlayOpacity);
+    }
 }
 
 public sealed class StatsApiConfigTests

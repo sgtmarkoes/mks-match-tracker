@@ -57,6 +57,24 @@ internal static class Program
             Flush(window);
             Render(window, Path.Combine(outputDirectory, "preview-settings.png"));
 
+            var overlay = new OverlayWindow(services.Settings)
+            {
+                Left = 0,
+                Top = 0,
+                ShowActivated = false,
+                ShowInTaskbar = false
+            };
+            List<MatchOutcome> outcomes = services.Repository.GetMatches()
+                .Where(match => match.IsCounted)
+                .Reverse()
+                .Select(match => match.Outcome)
+                .ToList();
+            overlay.UpdateStats(StatsCalculator.Compute(outcomes));
+            overlay.Show();
+            Flush(overlay);
+            Render(overlay, Path.Combine(outputDirectory, "preview-overlay.png"));
+            overlay.Close();
+
             window.Close();
             app.Shutdown();
             Console.WriteLine($"Rendered previews to {outputDirectory}");

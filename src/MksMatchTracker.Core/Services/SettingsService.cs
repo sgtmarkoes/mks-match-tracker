@@ -78,6 +78,35 @@ public sealed class SettingsService
                 loaded.WindowSize = WindowSizeOption.Default;
             }
 
+            if (!double.IsFinite(loaded.OverlayWidth))
+            {
+                loaded.OverlayWidth = AppSettings.DefaultOverlayWidth;
+            }
+
+            if (!double.IsFinite(loaded.OverlayHeight))
+            {
+                loaded.OverlayHeight = AppSettings.DefaultOverlayHeight;
+            }
+
+            if (!double.IsFinite(loaded.OverlayOpacity))
+            {
+                loaded.OverlayOpacity = AppSettings.DefaultOverlayOpacity;
+            }
+
+            loaded.OverlayWidth = Math.Clamp(loaded.OverlayWidth, AppSettings.MinOverlayWidth, AppSettings.MaxOverlayWidth);
+            loaded.OverlayHeight = Math.Clamp(loaded.OverlayHeight, AppSettings.MinOverlayHeight, AppSettings.MaxOverlayHeight);
+            loaded.OverlayOpacity = Math.Clamp(loaded.OverlayOpacity, AppSettings.MinOverlayOpacity, AppSettings.MaxOverlayOpacity);
+
+            if (loaded.OverlayLeft is { } left && !double.IsFinite(left))
+            {
+                loaded.OverlayLeft = null;
+            }
+
+            if (loaded.OverlayTop is { } top && !double.IsFinite(top))
+            {
+                loaded.OverlayTop = null;
+            }
+
             return loaded;
         }
         catch

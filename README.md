@@ -31,6 +31,19 @@ MKS Match Tracker reads the same local Stats API that Rocket League exposes on `
 
 The Settings view in the app shows whether the config was found, which port is used and whether the API is enabled.
 
+## Mini overlay (optional)
+
+Settings → **MKS Mini Overlay** switches on a small always-on-top window that shows total wins, losses, win rate and the current win/loss streak while you play.
+
+![Mini overlay](docs/preview-overlay.png)
+
+- Drag the overlay anywhere to move it; drag its bottom-right corner to resize it.
+- The opacity slider in Settings (30%–100%) controls its transparency.
+- Position, size and opacity are saved in `settings.json` and restored on the next start; **Reset position** puts it back in the top-right corner.
+- It updates automatically whenever a match is recorded, from the same local data as the dashboard.
+
+The overlay is an ordinary WPF window that floats above other windows. It does not inject into Rocket League, read the game's memory, modify game files or hook anything — it only reads the local Stats API the app already uses.
+
 ## Build and run
 
 ```bash
@@ -112,13 +125,14 @@ src/
       AppPaths.cs, AppLog.cs       Data paths and simple file log
   MksMatchTracker/                 WPF app (net9.0-windows)
     MainWindow.xaml(.cs)           Frameless window, dashboard / history / settings views
+    OverlayWindow.xaml(.cs)        Optional always-on-top mini overlay window
     Themes/Theme.xaml              Colors, brushes, control styles
     TrayIconService.cs             System tray icon and menu (WinForms NotifyIcon)
     ConfirmDialog.xaml(.cs)        In-app confirmation dialog
     App.xaml(.cs), AppServices.cs  Startup wiring
     Assets/app.ico                 Application icon
 tests/
-  MksMatchTracker.Tests/           xUnit tests (62 tests)
+  MksMatchTracker.Tests/           xUnit tests (95 tests)
   MksMatchTracker.UiSnapshot/      Renders the three views to PNG for visual checks
 docs/
   IMPLEMENTATION_REPORT.md         Findings, decisions, verified vs unverified list
