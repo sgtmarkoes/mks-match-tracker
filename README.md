@@ -37,12 +37,13 @@ Settings → **MKS Mini Overlay** switches on a small always-on-top window that 
 
 ![Mini overlay](docs/preview-overlay.png)
 
-- Drag the overlay anywhere to move it; drag its bottom-right corner to resize it.
-- The opacity slider in Settings (30%–100%) controls its transparency.
-- Position, size and opacity are saved in `settings.json` and restored on the next start; **Reset position** puts it back in the top-right corner.
+- It appears only while Rocket League is open and in the foreground, and stays inside the Rocket League window. It hides when you switch to another app or close the game. While the MKS window is in the foreground it stays visible so you can preview changes.
+- Drag the overlay to move it; drag its bottom-right corner to resize it. The layout adapts to the size: a single row of four stats when wide, a 2×2 grid when it is taller than it is wide, with text that scales with the window.
+- The **Size** buttons in Settings (Small / Medium / Large) set a preset size; the opacity slider (30%–100%) controls transparency.
+- Position, size and opacity are saved in `settings.json` and restored on the next start; **Reset position** puts it back in the top-right corner of the game window.
 - It updates automatically whenever a match is recorded, from the same local data as the dashboard.
 
-The overlay is an ordinary WPF window that floats above other windows. It does not inject into Rocket League, read the game's memory, modify game files or hook anything — it only reads the local Stats API the app already uses.
+The overlay is an ordinary WPF window that floats above other windows. It does not inject into Rocket League, read the game's memory, modify game files or hook anything — it only reads the local Stats API the app already uses and asks Windows where the Rocket League window is. Exclusive full-screen mode can hide any normal window; use borderless/windowed mode if the overlay is not visible.
 
 ## Build and run
 

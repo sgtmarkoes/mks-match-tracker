@@ -20,43 +20,48 @@
         MouseLeftButtonUp="Root_MouseLeftButtonUp"
         LostMouseCapture="Root_LostMouseCapture">
     <Grid>
-        <Border Background="{StaticResource WindowBackgroundBrush}"
+        <Border x:Name="Card"
+                Background="{StaticResource WindowBackgroundBrush}"
                 BorderBrush="{StaticResource BorderBrush}"
                 BorderThickness="1"
                 CornerRadius="10"
                 Padding="12,6,12,7">
-            <Viewbox Stretch="Uniform" StretchDirection="Both">
-                <Grid Width="274" Height="61">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0">
+                    <TextBlock x:Name="HeaderLeft"
+                               Text="MKS"
+                               FontSize="8.5"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource TextMutedBrush}" />
+                    <TextBlock x:Name="HeaderRight"
+                               Text="MINI OVERLAY"
+                               FontSize="8.5"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource TextMutedBrush}"
+                               HorizontalAlignment="Right" />
+                </Grid>
+
+                <Grid x:Name="StatsGrid" Grid.Row="1" Margin="0,3,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition x:Name="Col0" Width="0.8*" />
+                        <ColumnDefinition x:Name="Col1" Width="0.8*" />
+                        <ColumnDefinition x:Name="Col2" Width="1.2*" />
+                        <ColumnDefinition x:Name="Col3" Width="0.9*" />
+                    </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
+                        <RowDefinition x:Name="Row0" Height="*" />
+                        <RowDefinition x:Name="Row1" Height="0" />
                     </Grid.RowDefinitions>
 
-                    <Grid Grid.Row="0">
-                        <TextBlock Text="MKS"
-                                   FontSize="8.5"
-                                   FontWeight="SemiBold"
-                                   Foreground="{StaticResource TextMutedBrush}" />
-                        <TextBlock Text="MINI OVERLAY"
-                                   FontSize="8.5"
-                                   FontWeight="SemiBold"
-                                   Foreground="{StaticResource TextMutedBrush}"
-                                   HorizontalAlignment="Right" />
-                    </Grid>
-
-                    <Grid Grid.Row="1" Margin="0,3,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="0.8*" />
-                            <ColumnDefinition Width="1" />
-                            <ColumnDefinition Width="0.8*" />
-                            <ColumnDefinition Width="1" />
-                            <ColumnDefinition Width="1.2*" />
-                            <ColumnDefinition Width="1" />
-                            <ColumnDefinition Width="0.9*" />
-                        </Grid.ColumnDefinitions>
-
-                        <StackPanel Grid.Column="0" VerticalAlignment="Bottom">
-                            <TextBlock Text="WINS"
+                    <Border x:Name="WinsCell" Grid.Row="0" Grid.Column="0" BorderBrush="{StaticResource SeparatorBrush}">
+                        <StackPanel x:Name="WinsPanel" VerticalAlignment="Bottom">
+                            <TextBlock x:Name="WinsLabel"
+                                       Text="WINS"
                                        FontSize="8"
                                        FontWeight="SemiBold"
                                        Foreground="{StaticResource TextSecondaryBrush}" />
@@ -67,11 +72,12 @@
                                        Foreground="{StaticResource WinBrush}"
                                        Margin="0,-1,0,0" />
                         </StackPanel>
+                    </Border>
 
-                        <Border Grid.Column="1" Background="{StaticResource SeparatorBrush}" Margin="0,2,0,0" />
-
-                        <StackPanel Grid.Column="2" VerticalAlignment="Bottom" Margin="8,0,0,0">
-                            <TextBlock Text="LOSSES"
+                    <Border x:Name="LossesCell" Grid.Row="0" Grid.Column="1" BorderBrush="{StaticResource SeparatorBrush}">
+                        <StackPanel x:Name="LossesPanel" VerticalAlignment="Bottom">
+                            <TextBlock x:Name="LossesLabel"
+                                       Text="LOSSES"
                                        FontSize="8"
                                        FontWeight="SemiBold"
                                        Foreground="{StaticResource TextSecondaryBrush}" />
@@ -82,11 +88,12 @@
                                        Foreground="{StaticResource LossBrush}"
                                        Margin="0,-1,0,0" />
                         </StackPanel>
+                    </Border>
 
-                        <Border Grid.Column="3" Background="{StaticResource SeparatorBrush}" Margin="0,2,0,0" />
-
-                        <StackPanel Grid.Column="4" VerticalAlignment="Bottom" Margin="8,0,0,0">
-                            <TextBlock Text="WIN RATE"
+                    <Border x:Name="WinRateCell" Grid.Row="0" Grid.Column="2" BorderBrush="{StaticResource SeparatorBrush}">
+                        <StackPanel x:Name="WinRatePanel" VerticalAlignment="Bottom">
+                            <TextBlock x:Name="WinRateLabel"
+                                       Text="WIN RATE"
                                        FontSize="8"
                                        FontWeight="SemiBold"
                                        Foreground="{StaticResource TextSecondaryBrush}" />
@@ -97,11 +104,12 @@
                                        Foreground="{StaticResource TextPrimaryBrush}"
                                        Margin="0,-1,0,0" />
                         </StackPanel>
+                    </Border>
 
-                        <Border Grid.Column="5" Background="{StaticResource SeparatorBrush}" Margin="0,2,0,0" />
-
-                        <StackPanel Grid.Column="6" VerticalAlignment="Bottom" Margin="8,0,0,0">
-                            <TextBlock Text="STREAK"
+                    <Border x:Name="StreakCell" Grid.Row="0" Grid.Column="3" BorderBrush="{StaticResource SeparatorBrush}">
+                        <StackPanel x:Name="StreakPanel" VerticalAlignment="Bottom">
+                            <TextBlock x:Name="StreakLabel"
+                                       Text="STREAK"
                                        FontSize="8"
                                        FontWeight="SemiBold"
                                        Foreground="{StaticResource TextSecondaryBrush}" />
@@ -112,9 +120,9 @@
                                        Foreground="{StaticResource TextMutedBrush}"
                                        Margin="0,-1,0,0" />
                         </StackPanel>
-                    </Grid>
+                    </Border>
                 </Grid>
-            </Viewbox>
+            </Grid>
         </Border>
 
         <Thumb x:Name="ResizeGrip"
@@ -129,14 +137,18 @@
             <Thumb.Template>
                 <ControlTemplate TargetType="Thumb">
                     <Grid Background="Transparent">
-                        <Path Data="M 11,3 L 3,11 M 11,7 L 7,11"
-                              Stroke="{StaticResource TextSecondaryBrush}"
-                              StrokeThickness="1.4"
-                              StrokeStartLineCap="Round"
-                              StrokeEndLineCap="Round"
-                              HorizontalAlignment="Right"
-                              VerticalAlignment="Bottom"
-                              Margin="0,0,4,4" />
+                        <Viewbox Stretch="Uniform"
+                                 HorizontalAlignment="Right"
+                                 VerticalAlignment="Bottom"
+                                 Margin="3">
+                            <Path Data="M 11,3 L 3,11 M 11,7 L 7,11"
+                                  Width="12"
+                                  Height="12"
+                                  Stroke="{StaticResource TextSecondaryBrush}"
+                                  StrokeThickness="1.4"
+                                  StrokeStartLineCap="Round"
+                                  StrokeEndLineCap="Round" />
+                        </Viewbox>
                     </Grid>
                 </ControlTemplate>
             </Thumb.Template>

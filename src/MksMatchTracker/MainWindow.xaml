@@ -722,7 +722,7 @@
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" Margin="0,0,12,0">
                                         <TextBlock Text="MKS Mini Overlay" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
-                                        <TextBlock Text="Show a small always-on-top stats window over Rocket League. It is a normal Windows window; nothing is injected into the game."
+                                        <TextBlock Text="Show a small always-on-top stats window over Rocket League while the game is open. It is a normal Windows window; nothing is injected into the game."
                                                    Style="{StaticResource SmallMutedStyle}"
                                                    Margin="0,3,0,0"
                                                    TextWrapping="Wrap" />
@@ -759,7 +759,29 @@
                                             LargeChange="10"
                                             Margin="0,6,0,0"
                                             ValueChanged="OverlayOpacitySlider_ValueChanged" />
-                                    <TextBlock Text="Lower values make the overlay more transparent. Drag the overlay to move it and drag its bottom-right corner to resize it. Position, size and opacity are remembered."
+                                    <Grid Margin="0,12,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0"
+                                                   Text="Size"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                                   VerticalAlignment="Center" />
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                            <Button Content="Small"
+                                                    Style="{StaticResource GhostButtonStyle}"
+                                                    Click="OverlaySizeSmall_Click" />
+                                            <Button Content="Medium"
+                                                    Style="{StaticResource GhostButtonStyle}"
+                                                    Click="OverlaySizeMedium_Click" />
+                                            <Button Content="Large"
+                                                    Style="{StaticResource GhostButtonStyle}"
+                                                    Click="OverlaySizeLarge_Click" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <TextBlock Text="The overlay appears over Rocket League while the game is in the foreground and hides when you switch to another app. Drag it to move it, drag its bottom-right corner to resize it; it switches to a 2×2 layout when it is taller than it is wide. Lower opacity values make it more transparent. Position, size and opacity are remembered."
                                                Style="{StaticResource SmallMutedStyle}"
                                                Margin="0,8,0,0"
                                                TextWrapping="Wrap" />

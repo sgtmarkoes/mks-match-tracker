@@ -73,6 +73,14 @@ internal static class Program
             overlay.Show();
             Flush(overlay);
             Render(overlay, Path.Combine(outputDirectory, "preview-overlay.png"));
+
+            overlay.SetSize(AppSettings.OverlayLargeWidth, AppSettings.OverlayLargeHeight);
+            Flush(overlay);
+            Render(overlay, Path.Combine(outputDirectory, "preview-overlay-large.png"));
+
+            overlay.SetSize(260, 150);
+            Flush(overlay);
+            Render(overlay, Path.Combine(outputDirectory, "preview-overlay-compact.png"));
             overlay.Close();
 
             window.Close();

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -23,16 +24,20 @@ public partial class OverlayWindow : Window
     private const int GwlExStyle = -20;
     private const int WsExToolWindow = 0x00000080;
     private const int WsExNoActivate = 0x08000000;
+    private const double CompactAspectThreshold = 3.0;
 
     private readonly SettingsService _settings;
     private bool _dragging;
     private Point _dragOffset;
+    private Rect _gameBounds = Rect.Empty;
 
     public OverlayWindow(SettingsService settings)
     {
         _settings = settings;
         InitializeComponent();
         ApplyInitialBounds();
+        SizeChanged += (_, _) => ApplyLayout();
+        ApplyLayout();
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -71,9 +76,37 @@ public partial class OverlayWindow : Window
         _settings.Update(settings => settings.OverlayOpacity = clamped);
     }
 
+    public void SetSize(double width, double height)
+    {
+        Width = Math.Clamp(width, AppSettings.MinOverlayWidth, AppSettings.MaxOverlayWidth);
+        Height = Math.Clamp(height, AppSettings.MinOverlayHeight, AppSettings.MaxOverlayHeight);
+        ClampTo(_gameBounds);
+        SaveBounds();
+    }
+
+    /// <summary>
+    /// Shows the overlay inside the given Rocket League window bounds (in DIPs) and keeps it there.
+    /// </summary>
+    public void ShowWithin(Rect gameBounds)
+    {
+        _gameBounds = gameBounds;
+        if (!_dragging)
+        {
+            ClampTo(_gameBounds);
+        }
+
+        if (!IsVisible)
+        {
+            Show();
+        }
+    }
+
     public void ResetPosition()
     {
-        MoveToDefaultPosition();
+        Rect area = _gameBounds.IsEmpty ? SystemParameters.WorkArea : _gameBounds;
+        Left = area.Right - Width - 24;
+        Top = area.Top + 24;
+        ClampTo(area);
         SaveBounds();
     }
 
@@ -88,7 +121,7 @@ public partial class OverlayWindow : Window
         {
             Left = left;
             Top = top;
-            ClampToScreen();
+            ClampTo(SystemParameters.WorkArea);
         }
         else
         {
@@ -103,15 +136,17 @@ public partial class OverlayWindow : Window
         Top = workArea.Top + 24;
     }
 
-    private void ClampToScreen()
+    private void ClampTo(Rect bounds)
     {
-        double virtualLeft = SystemParameters.VirtualScreenLeft;
-        double virtualTop = SystemParameters.VirtualScreenTop;
-        double virtualRight = virtualLeft + SystemParameters.VirtualScreenWidth;
-        double virtualBottom = virtualTop + SystemParameters.VirtualScreenHeight;
+        if (bounds.IsEmpty || bounds.Width <= 0 || bounds.Height <= 0)
+        {
+            return;
+        }
 
-        Left = Math.Clamp(Left, virtualLeft, Math.Max(virtualLeft, virtualRight - Width));
-        Top = Math.Clamp(Top, virtualTop, Math.Max(virtualTop, virtualBottom - Height));
+        double maxLeft = Math.Max(bounds.Left, bounds.Right - Width);
+        double maxTop = Math.Max(bounds.Top, bounds.Bottom - Height);
+        Left = Math.Clamp(Left, bounds.Left, maxLeft);
+        Top = Math.Clamp(Top, bounds.Top, maxTop);
     }
 
     private void SaveBounds()
@@ -127,6 +162,96 @@ public partial class OverlayWindow : Window
             settings.OverlayWidth = width;
             settings.OverlayHeight = height;
         });
+    }
+
+    private void ApplyLayout()
+    {
+        double width = ActualWidth > 0 ? ActualWidth : Width;
+        double height = ActualHeight > 0 ? ActualHeight : Height;
+        if (width <= 0 || height <= 0)
+        {
+            return;
+        }
+
+        bool compact = width / height < CompactAspectThreshold;
+        double padX = Math.Clamp(height * 0.10, 6, 20);
+        double padY = Math.Clamp(height * 0.06, 4, 14);
+        Card.Padding = new Thickness(padX, padY, padX, padY + 1);
+        Card.CornerRadius = new CornerRadius(Math.Clamp(height * 0.14, 6, 20));
+
+        double headerFont = Math.Clamp(height * 0.10, 7, 12);
+        HeaderLeft.FontSize = headerFont;
+        HeaderRight.FontSize = headerFont;
+
+        double gap = Math.Clamp(height * 0.09, 5, 18);
+        double gridTop = Math.Clamp(height * 0.04, 2, 8);
+        StatsGrid.Margin = new Thickness(0, gridTop, 0, 0);
+
+        double contentHeight = height - ((padY * 2) + 1) - (headerFont * 1.35) - gridTop;
+        double cellHeight = compact ? contentHeight / 2 : contentHeight;
+        double valueFont = Math.Clamp(cellHeight * 0.42, 12, 64);
+        double labelFont = Math.Clamp(cellHeight * 0.17, 6.5, 20);
+
+        // Keep the largest value ("35.7%") inside its column on narrow windows.
+        valueFont = Math.Min(valueFont, compact ? width * 0.12 : width * 0.075);
+
+        TextBlock[] labels = { WinsLabel, LossesLabel, WinRateLabel, StreakLabel };
+        foreach (TextBlock label in labels)
+        {
+            label.FontSize = labelFont;
+        }
+
+        TextBlock[] values = { WinsValue, LossesValue, WinRateValue, StreakValue };
+        foreach (TextBlock value in values)
+        {
+            value.FontSize = valueFont;
+            value.Margin = new Thickness(0, -valueFont * 0.06, 0, 0);
+        }
+
+        double grip = Math.Clamp(height * 0.24, 16, 28);
+        ResizeGrip.Width = grip;
+        ResizeGrip.Height = grip;
+
+        if (compact)
+        {
+            Col0.Width = new GridLength(1, GridUnitType.Star);
+            Col1.Width = new GridLength(1, GridUnitType.Star);
+            Col2.Width = new GridLength(0);
+            Col3.Width = new GridLength(0);
+            Row0.Height = new GridLength(1, GridUnitType.Star);
+            Row1.Height = new GridLength(1, GridUnitType.Star);
+
+            PlaceCell(WinsCell, 0, 0, new Thickness(0), VerticalAlignment.Center);
+            PlaceCell(LossesCell, 0, 1, new Thickness(gap, 0, 0, 0), VerticalAlignment.Center);
+            PlaceCell(WinRateCell, 1, 0, new Thickness(0, gap, 0, 0), VerticalAlignment.Center);
+            PlaceCell(StreakCell, 1, 1, new Thickness(gap, gap, 0, 0), VerticalAlignment.Center);
+        }
+        else
+        {
+            Col0.Width = new GridLength(0.8, GridUnitType.Star);
+            Col1.Width = new GridLength(0.8, GridUnitType.Star);
+            Col2.Width = new GridLength(1.2, GridUnitType.Star);
+            Col3.Width = new GridLength(0.9, GridUnitType.Star);
+            Row0.Height = new GridLength(1, GridUnitType.Star);
+            Row1.Height = new GridLength(0);
+
+            PlaceCell(WinsCell, 0, 0, new Thickness(0), VerticalAlignment.Bottom);
+            PlaceCell(LossesCell, 0, 1, new Thickness(gap, 0, 0, 0), VerticalAlignment.Bottom);
+            PlaceCell(WinRateCell, 0, 2, new Thickness(gap, 0, 0, 0), VerticalAlignment.Bottom);
+            PlaceCell(StreakCell, 0, 3, new Thickness(gap, 0, 0, 0), VerticalAlignment.Bottom);
+        }
+    }
+
+    private static void PlaceCell(Border cell, int row, int column, Thickness padding, VerticalAlignment verticalAlignment)
+    {
+        Grid.SetRow(cell, row);
+        Grid.SetColumn(cell, column);
+        cell.BorderThickness = new Thickness(padding.Left > 0 ? 1 : 0, padding.Top > 0 ? 1 : 0, 0, 0);
+        cell.Padding = padding;
+        if (cell.Child is FrameworkElement child)
+        {
+            child.VerticalAlignment = verticalAlignment;
+        }
     }
 
     private void Root_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -153,6 +278,7 @@ public partial class OverlayWindow : Window
         Point screen = GetScreenDip(e.GetPosition(this));
         Left = screen.X - _dragOffset.X;
         Top = screen.Y - _dragOffset.Y;
+        ClampTo(_gameBounds);
     }
 
     private void Root_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
@@ -164,7 +290,7 @@ public partial class OverlayWindow : Window
 
         _dragging = false;
         ReleaseMouseCapture();
-        ClampToScreen();
+        ClampTo(_gameBounds);
         SaveBounds();
     }
 
@@ -176,19 +302,28 @@ public partial class OverlayWindow : Window
         }
 
         _dragging = false;
-        ClampToScreen();
+        ClampTo(_gameBounds);
         SaveBounds();
     }
 
     private void ResizeGrip_DragDelta(object sender, DragDeltaEventArgs e)
     {
-        Width = Math.Clamp(Width + e.HorizontalChange, AppSettings.MinOverlayWidth, AppSettings.MaxOverlayWidth);
-        Height = Math.Clamp(Height + e.VerticalChange, AppSettings.MinOverlayHeight, AppSettings.MaxOverlayHeight);
+        double maxWidth = AppSettings.MaxOverlayWidth;
+        double maxHeight = AppSettings.MaxOverlayHeight;
+        if (!_gameBounds.IsEmpty)
+        {
+            maxWidth = Math.Min(maxWidth, Math.Max(AppSettings.MinOverlayWidth, _gameBounds.Width));
+            maxHeight = Math.Min(maxHeight, Math.Max(AppSettings.MinOverlayHeight, _gameBounds.Height));
+        }
+
+        Width = Math.Clamp(Width + e.HorizontalChange, AppSettings.MinOverlayWidth, maxWidth);
+        Height = Math.Clamp(Height + e.VerticalChange, AppSettings.MinOverlayHeight, maxHeight);
+        ClampTo(_gameBounds);
     }
 
     private void ResizeGrip_DragCompleted(object sender, DragCompletedEventArgs e)
     {
-        ClampToScreen();
+        ClampTo(_gameBounds);
         SaveBounds();
     }
 

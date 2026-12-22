@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using MksMatchTracker.Core.Models;
@@ -33,6 +34,7 @@ public partial class MainWindow : Window
     private readonly TrayIconService _tray;
 
     private OverlayWindow? _overlay;
+    private DispatcherTimer? _overlaySyncTimer;
 
     private static readonly HttpClient UpdateHttpClient = new() { Timeout = TimeSpan.FromSeconds(8) };
 
@@ -257,6 +259,7 @@ public partial class MainWindow : Window
         _services.Tracker.StatusChanged -= OnTrackerStatusChanged;
         _services.StatsClient.StateChanged -= OnApiStateChanged;
         _services.ProcessWatcher.RunningChanged -= OnGameRunningChanged;
+        _overlaySyncTimer?.Stop();
         _overlay?.Close();
         _overlay = null;
         _tray.Dispose();
@@ -477,7 +480,7 @@ public partial class MainWindow : Window
 
         UpdateOverlayOptionsVisibility();
         ShowSettingsNotice(enabled
-            ? "Mini overlay enabled. Drag it to move it, drag its corner to resize it."
+            ? "Mini overlay enabled. It appears over Rocket League while the game is in the foreground."
             : "Mini overlay disabled.");
     }
 
@@ -516,6 +519,33 @@ public partial class MainWindow : Window
         ShowSettingsNotice("Overlay position reset.");
     }
 
+    private void OverlaySizeSmall_Click(object sender, RoutedEventArgs e)
+    {
+        ApplyOverlayPreset(AppSettings.OverlaySmallWidth, AppSettings.OverlaySmallHeight);
+    }
+
+    private void OverlaySizeMedium_Click(object sender, RoutedEventArgs e)
+    {
+        ApplyOverlayPreset(AppSettings.OverlayMediumWidth, AppSettings.OverlayMediumHeight);
+    }
+
+    private void OverlaySizeLarge_Click(object sender, RoutedEventArgs e)
+    {
+        ApplyOverlayPreset(AppSettings.OverlayLargeWidth, AppSettings.OverlayLargeHeight);
+    }
+
+    private void ApplyOverlayPreset(double width, double height)
+    {
+        _settings.OverlayWidth = width;
+        _settings.OverlayHeight = height;
+        _services.Settings.Update(settings =>
+        {
+            settings.OverlayWidth = width;
+            settings.OverlayHeight = height;
+        });
+        _overlay?.SetSize(width, height);
+    }
+
     private void ShowOverlay()
     {
         if (_overlay is null)
@@ -524,12 +554,58 @@ public partial class MainWindow : Window
         }
 
         _overlay.UpdateStats(ComputeStats());
-        _overlay.Show();
+        StartOverlaySync();
     }
 
     private void HideOverlay()
     {
+        _overlaySyncTimer?.Stop();
         _overlay?.Hide();
+    }
+
+    private void StartOverlaySync()
+    {
+        if (_overlaySyncTimer is null)
+        {
+            _overlaySyncTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+            _overlaySyncTimer.Tick += (_, _) => SyncOverlayToGame();
+        }
+
+        _overlaySyncTimer.Start();
+        SyncOverlayToGame();
+    }
+
+    /// <summary>
+    /// Shows the overlay only while Rocket League is open and in the foreground, and keeps it inside the
+    /// game window. Plain window queries only; the game itself is never touched.
+    /// </summary>
+    private void SyncOverlayToGame()
+    {
+        if (_overlay is null || !_settings.OverlayEnabled)
+        {
+            return;
+        }
+
+        if (!_gameRunning || !RocketLeagueWindow.TryGetBounds(out Int32Rect gameBoundsPx, out IntPtr gameHandle))
+        {
+            _overlay.Hide();
+            return;
+        }
+
+        IntPtr mksHandle = new WindowInteropHelper(this).Handle;
+        if (!RocketLeagueWindow.IsForeground(gameHandle, mksHandle))
+        {
+            _overlay.Hide();
+            return;
+        }
+
+        double scale = RocketLeagueWindow.GetDpiScale(gameHandle);
+        var gameBounds = new Rect(
+            gameBoundsPx.X / scale,
+            gameBoundsPx.Y / scale,
+            gameBoundsPx.Width / scale,
+            gameBoundsPx.Height / scale);
+        _overlay.ShowWithin(gameBounds);
     }
 
     private void UpdateOverlayOptionsVisibility()
@@ -1151,6 +1227,10 @@ public partial class MainWindow : Window
     private void OnGameRunningChanged(bool running)
     {
         _gameRunning = running;
-        Dispatcher.BeginInvoke(new Action(UpdateStatus));
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            UpdateStatus();
+            SyncOverlayToGame();
+        }));
     }
 }
