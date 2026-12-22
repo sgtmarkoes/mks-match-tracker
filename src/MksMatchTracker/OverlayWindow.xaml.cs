@@ -35,6 +35,12 @@ public partial class OverlayWindow : Window
     private Point _dragOffset;
     private Rect _gameBounds = Rect.Empty;
 
+    // The position the user chose. It is kept even while the game window is temporarily smaller
+    // (Rocket League starts as a small window before switching to borderless fullscreen), so the
+    // overlay returns to it as soon as the game window grows.
+    private double _desiredLeft;
+    private double _desiredTop;
+
     public OverlayWindow(SettingsService settings)
     {
         _settings = settings;
@@ -84,19 +90,21 @@ public partial class OverlayWindow : Window
     {
         Width = Math.Clamp(width, AppSettings.MinOverlayWidth, AppSettings.MaxOverlayWidth);
         Height = Math.Clamp(height, AppSettings.MinOverlayHeight, AppSettings.MaxOverlayHeight);
-        ClampTo(_gameBounds);
+        ApplyDisplayPosition();
         SaveBounds();
     }
 
     /// <summary>
     /// Shows the overlay inside the given Rocket League window bounds (in DIPs) and keeps it there.
+    /// The user's chosen position is preserved, so a temporary small game window (Rocket League's
+    /// startup window) does not move the overlay permanently.
     /// </summary>
     public void ShowWithin(Rect gameBounds)
     {
         _gameBounds = gameBounds;
         if (!_dragging)
         {
-            ClampTo(_gameBounds);
+            ApplyDisplayPosition();
         }
 
         if (!IsVisible)
@@ -123,9 +131,9 @@ public partial class OverlayWindow : Window
     public void ResetPosition()
     {
         Rect area = _gameBounds.IsEmpty ? SystemParameters.WorkArea : _gameBounds;
-        Left = area.Right - Width - 24;
-        Top = area.Top + 24;
-        ClampTo(area);
+        _desiredLeft = area.Right - Width - 24;
+        _desiredTop = area.Top + 24;
+        ApplyDisplayPosition();
         SaveBounds();
     }
 
@@ -138,21 +146,37 @@ public partial class OverlayWindow : Window
 
         if (settings.OverlayLeft is double left && settings.OverlayTop is double top)
         {
-            Left = left;
-            Top = top;
-            ClampTo(SystemParameters.WorkArea);
+            _desiredLeft = left;
+            _desiredTop = top;
         }
         else
         {
-            MoveToDefaultPosition();
+            Rect workArea = SystemParameters.WorkArea;
+            _desiredLeft = workArea.Right - Width - 24;
+            _desiredTop = workArea.Top + 24;
         }
+
+        ApplyDisplayPosition();
     }
 
-    private void MoveToDefaultPosition()
+    /// <summary>
+    /// Places the window at the user's chosen position, clamped into the current game window (or the
+    /// work area when the game window is not known). The chosen position itself is not changed.
+    /// </summary>
+    private void ApplyDisplayPosition()
     {
-        Rect workArea = SystemParameters.WorkArea;
-        Left = workArea.Right - Width - 24;
-        Top = workArea.Top + 24;
+        Rect bounds = _gameBounds.IsEmpty ? SystemParameters.WorkArea : _gameBounds;
+        if (bounds.IsEmpty || bounds.Width <= 0 || bounds.Height <= 0)
+        {
+            Left = _desiredLeft;
+            Top = _desiredTop;
+            return;
+        }
+
+        double maxLeft = Math.Max(bounds.Left, bounds.Right - Width);
+        double maxTop = Math.Max(bounds.Top, bounds.Bottom - Height);
+        Left = Math.Clamp(_desiredLeft, bounds.Left, maxLeft);
+        Top = Math.Clamp(_desiredTop, bounds.Top, maxTop);
     }
 
     private void ClampTo(Rect bounds)
@@ -170,8 +194,8 @@ public partial class OverlayWindow : Window
 
     private void SaveBounds()
     {
-        double left = Left;
-        double top = Top;
+        double left = _desiredLeft;
+        double top = _desiredTop;
         double width = Width;
         double height = Height;
         _settings.Update(settings =>
@@ -310,7 +334,7 @@ public partial class OverlayWindow : Window
         _dragging = false;
         ReleaseMouseCapture();
         ClampTo(_gameBounds);
-        SaveBounds();
+        CommitDragPosition();
     }
 
     private void Root_LostMouseCapture(object sender, MouseEventArgs e)
@@ -322,6 +346,13 @@ public partial class OverlayWindow : Window
 
         _dragging = false;
         ClampTo(_gameBounds);
+        CommitDragPosition();
+    }
+
+    private void CommitDragPosition()
+    {
+        _desiredLeft = Left;
+        _desiredTop = Top;
         SaveBounds();
     }
 
@@ -342,7 +373,7 @@ public partial class OverlayWindow : Window
 
     private void ResizeGrip_DragCompleted(object sender, DragCompletedEventArgs e)
     {
-        ClampTo(_gameBounds);
+        ApplyDisplayPosition();
         SaveBounds();
     }
 
