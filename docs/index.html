@@ -417,6 +417,15 @@
   }
   .shot-settings { max-width: 420px; margin: 0 auto; }
 
+  .overlay-shots {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+  .overlay-shots .shot-wide { grid-column: 1 / -1; }
+  .overlay-shots .shot img { width: auto; max-width: 100%; margin: 0 auto; padding: 22px; }
+
   .points {
     list-style: none;
     margin: 0;
@@ -502,6 +511,7 @@
   @media (max-width: 700px) {
     .wrap { gap: 56px; }
     .shots { grid-template-columns: 1fr; }
+    .overlay-shots { grid-template-columns: 1fr; }
     .points { grid-template-columns: 1fr; }
     .topnav { gap: 14px; }
   }
@@ -536,7 +546,7 @@
           Download for Windows
         </a>
       </div>
-      <div class="meta">v0.3.1 &middot; single .exe, 164 MB &middot; no installer, no .NET needed</div>
+      <div class="meta">v0.4.0 &middot; single .exe, 165 MB &middot; no installer, no .NET needed</div>
     </div>
 
     <div class="demo">
@@ -619,6 +629,26 @@
     </figure>
   </section>
 
+  <section class="narrow">
+    <h2>Mini overlay</h2>
+    <p class="lede">An optional small always-on-top window that shows wins, losses, win rate and the current streak over Rocket League while you play. Drag it to move it, drag its corner to resize it; it switches to a 2&times;2 layout when it is taller than it is wide.</p>
+    <div class="overlay-shots">
+      <figure class="shot shot-wide">
+        <img src="preview-overlay.png" alt="MKS Mini Overlay in a single row showing 6 wins, 2 losses, 75.0% win rate and a W 2 streak" width="375" height="95">
+        <figcaption>Wide</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="preview-overlay-large.png" alt="Large MKS Mini Overlay showing 6 wins, 2 losses, 75.0% win rate and a W 2 streak" width="575" height="150">
+        <figcaption>Large</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="preview-overlay-compact.png" alt="Compact 2 by 2 MKS Mini Overlay showing 6 wins, 2 losses, 75.0% win rate and a W 2 streak" width="325" height="188">
+        <figcaption>Compact 2&times;2</figcaption>
+      </figure>
+    </div>
+    <p class="note">The overlay is a normal Windows window: nothing is injected into Rocket League. It appears only while the game is in the foreground and hides when you switch to another app. Rocket League must be in <strong>Borderless</strong> window mode for the overlay to show over the game; exclusive fullscreen blocks every normal window.</p>
+  </section>
+
   <section>
     <h2>What it does</h2>
     <ul class="points">
@@ -627,6 +657,7 @@
       <li>Keeps a match history <span>with playlist, score and time</span></li>
       <li>Stores everything locally in SQLite <span>in %LocalAppData%\MKSMatchTracker</span></li>
       <li>Skips uncertain matches <span>no-contest, replays and abandoned games are never counted as losses</span></li>
+      <li>Shows an optional mini overlay <span>wins, losses, win rate and streak over the game</span></li>
       <li>Checks GitHub for a newer version <span>and links straight to the download</span></li>
     </ul>
   </section>
@@ -643,7 +674,7 @@
   </section>
 
   <footer>
-    <span>MKS Match Tracker &middot; v0.3.1</span>
+    <span>MKS Match Tracker &middot; v0.4.0</span>
     <span><a href="https://github.com/sgtmarkoes/mks-match-tracker/releases">All releases</a></span>
   </footer>
 
