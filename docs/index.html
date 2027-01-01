@@ -1,831 +1,149 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MKS Match Tracker</title>
-<meta name="description" content="Automatic Rocket League match tracker for Windows. Records wins, losses and streaks from the official Stats API, stored locally.">
+<title>MKS Match Tracker · Rocket League stats for Windows</title>
+<meta name="description" content="Track Rocket League wins, losses and streaks on Windows. Filter by session or playlist and customize a small in-game overlay. Your match history stays on your PC.">
+<meta name="theme-color" content="#081020">
+<meta property="og:image" content="https://sgtmarkoes.github.io/mks-match-tracker/preview-dashboard.png">
 <style>
-  /* One dark, app-matched page: charcoal ground, green accent, red only for losses; hero pairs the pitch with a live app window. */
-  :root {
-    --bg: #14161a;
-    --surface: #1a1d22;
-    --surface-alt: #1e2228;
-    --border: #2a2f36;
-    --border-soft: #252a31;
-    --text: #f2f4f7;
-    --text-2: #a7b0bb;
-    --muted: #727c88;
-    --accent: #3ddc84;
-    --accent-hi: #5fe79b;
-    --accent-lo: #2fbf72;
-    --accent-ink: #101216;
-    --loss: #ff5c5c;
-    --win-tint: #1d3a2c;
-    --loss-tint: #3b2225;
-    --win-border: #2d6b4c;
-    --loss-border: #7a3338;
-    --warn: #e0a84a;
-    --font-body: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-    --font-mono: "Cascadia Mono", "Consolas", "SFMono-Regular", Menlo, monospace;
-    color-scheme: dark;
-  }
-
-  * { box-sizing: border-box; }
-
-  html { background: var(--bg); }
-
-  body {
-    margin: 0;
-    padding: 0 20px;
-    background: var(--bg);
-    color: var(--text);
-    font-family: var(--font-body);
-    font-size: 17px;
-    line-height: 1.6;
-    -webkit-font-smoothing: antialiased;
-  }
-
-  .wrap {
-    max-width: 1060px;
-    margin: 0 auto;
-    padding: 0 0 56px;
-    display: flex;
-    flex-direction: column;
-    gap: 72px;
-  }
-
-  a { color: var(--accent); text-decoration: none; }
-  a:hover { text-decoration: underline; }
-  a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
-
-  /* Top bar */
-  .topbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 22px 0 0;
-  }
-
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-family: var(--font-mono);
-    font-size: 12.5px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--text-2);
-  }
-
-  .brand-mark {
-    width: 28px;
-    height: 28px;
-    border-radius: 7px;
-    background: var(--accent);
-    color: var(--accent-ink);
-    display: grid;
-    place-items: center;
-    font-family: var(--font-body);
-    font-weight: 700;
-    font-size: 15px;
-    letter-spacing: 0;
-  }
-
-  .topnav { display: flex; gap: 20px; font-size: 14px; }
-  .topnav a { color: var(--text-2); }
-  .topnav a:hover { color: var(--text); text-decoration: none; }
-
-  /* Hero */
-  .hero {
-    display: grid;
-    grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
-    gap: 56px;
-    align-items: center;
-    padding-top: 28px;
-  }
-
-  .hero-copy { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
-
-  .kicker {
-    font-family: var(--font-mono);
-    font-size: 12px;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--accent);
-  }
-
-  h1 {
-    margin: 0;
-    font-size: clamp(38px, 5.4vw, 64px);
-    line-height: 1.03;
-    font-weight: 700;
-    letter-spacing: -0.03em;
-    text-wrap: balance;
-  }
-
-  .lede {
-    margin: 0;
-    max-width: 500px;
-    font-size: 19px;
-    line-height: 1.55;
-    color: var(--text-2);
-    text-wrap: pretty;
-  }
-
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 14px 22px;
-    margin-top: 8px;
-  }
-
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    padding: 15px 24px;
-    border-radius: 9px;
-    background: var(--accent);
-    color: var(--accent-ink);
-    font-weight: 600;
-    font-size: 16.5px;
-    line-height: 1;
-    transition: background 0.15s ease;
-  }
-  .btn:hover { background: var(--accent-hi); text-decoration: none; }
-  .btn:active { background: var(--accent-lo); }
-  .btn svg { width: 17px; height: 17px; flex: none; }
-
-  .meta {
-    font-family: var(--font-mono);
-    font-size: 12.5px;
-    color: var(--muted);
-    line-height: 1.7;
-  }
-
-  /* Live demo window */
-  .demo { display: flex; flex-direction: column; gap: 12px; min-width: 0; max-width: 470px; width: 100%; justify-self: end; }
-
-  .demo-window {
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    overflow: hidden;
-    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.5);
-  }
-
-  .demo-titlebar {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    height: 34px;
-    padding: 0 10px;
-    background: #101216;
-    border-bottom: 1px solid var(--border-soft);
-  }
-
-  .demo-icon {
-    width: 18px;
-    height: 18px;
-    border-radius: 4px;
-    background: var(--accent);
-    color: var(--accent-ink);
-    font-weight: 700;
-    font-size: 11px;
-    display: grid;
-    place-items: center;
-  }
-
-  .demo-title { font-size: 12px; font-weight: 600; color: var(--text); }
-
-  .demo-winbtns { margin-left: auto; display: flex; gap: 2px; }
-  .demo-winbtns i {
-    width: 24px;
-    height: 22px;
-    display: grid;
-    place-items: center;
-    font-style: normal;
-    font-size: 11px;
-    color: var(--text-2);
-    border-radius: 4px;
-  }
-
-  .demo-status {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 7px 12px;
-    background: #171a1f;
-    border-bottom: 1px solid var(--border-soft);
-    font-size: 11px;
-    color: var(--text-2);
-  }
-
-  .demo-status-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
-  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
-  .dot.busy { background: var(--warn); }
-
-  .demo-pill {
-    font-size: 10.5px;
-    font-weight: 600;
-    color: var(--accent);
-    border: 1px solid var(--win-border);
-    background: var(--win-tint);
-    border-radius: 999px;
-    padding: 2px 8px;
-    white-space: nowrap;
-  }
-
-  .demo-body { padding: 14px 14px 16px; display: flex; flex-direction: column; gap: 10px; }
-
-  .demo-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-  .demo-h { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
-  .demo-sub { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
-  .demo-headbtns { display: flex; gap: 4px; }
-  .demo-ghost { font-size: 10px; color: var(--text-2); padding: 4px 7px; border-radius: 5px; white-space: nowrap; }
-
-  .demo-card { background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 12px 13px; }
-
-  .demo-label {
-    font-size: 9.5px;
-    font-weight: 600;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
-    color: var(--text-2);
-  }
-
-  .demo-rate {
-    font-size: 34px;
-    font-weight: 600;
-    line-height: 1.1;
-    margin-top: 2px;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .demo-bar {
-    display: flex;
-    gap: 2px;
-    height: 6px;
-    border-radius: 3px;
-    background: var(--surface-alt);
-    overflow: hidden;
-    margin-top: 10px;
-  }
-  .demo-bar-win { background: var(--accent); border-radius: 3px; }
-  .demo-bar-loss { background: var(--loss); border-radius: 3px; }
-
-  .demo-summary { margin-top: 8px; font-size: 11px; display: flex; gap: 6px; }
-  .demo-summary .w { color: var(--accent); }
-  .demo-summary .l { color: var(--loss); }
-  .demo-summary .sep { color: var(--muted); }
-
-  .demo-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-
-  .demo-tile {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 10px 12px;
-    min-width: 0;
-    transition: background 0.25s ease, border-color 0.25s ease;
-  }
-  .demo-tile.win { background: var(--win-tint); border-color: var(--win-border); }
-  .demo-tile.loss { background: var(--loss-tint); border-color: var(--loss-border); }
-
-  .demo-num {
-    font-size: 24px;
-    font-weight: 600;
-    line-height: 1.15;
-    margin-top: 2px;
-    font-variant-numeric: tabular-nums;
-  }
-  .demo-tile.win .demo-num { color: var(--accent); }
-  .demo-tile.loss .demo-num { color: var(--loss); }
-
-  .demo-detail {
-    font-size: 10px;
-    color: var(--text-2);
-    margin-top: 1px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .demo-last { border-top: 1px solid var(--border-soft); padding-top: 10px; }
-
-  .demo-lastrow {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-top: 6px;
-    border-radius: 6px;
-    padding: 3px 4px;
-    margin-left: -4px;
-    margin-right: -4px;
-  }
-  .demo-lastrow.pulse { animation: pulse 0.8s ease-out; }
-  @keyframes pulse {
-    0% { background: rgba(255, 255, 255, 0.11); }
-    100% { background: transparent; }
-  }
-
-  .demo-badge {
-    font-size: 10px;
-    font-weight: 700;
-    padding: 3px 7px;
-    border-radius: 4px;
-    border: 1px solid var(--border);
-    background: var(--surface-alt);
-    color: var(--text-2);
-    flex: none;
-  }
-  .demo-badge.win { background: var(--win-tint); border-color: var(--win-border); color: var(--accent); }
-  .demo-badge.loss { background: var(--loss-tint); border-color: var(--loss-border); color: var(--loss); }
-
-  .demo-lasttext {
-    font-size: 11.5px;
-    color: var(--text);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    min-width: 0;
-  }
-  .demo-lasttime { margin-left: auto; font-size: 10.5px; color: var(--muted); white-space: nowrap; }
-
-  .demo-caption { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-
-  .demo-tag {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--muted);
-  }
-
-  .demo-toggle {
-    font: inherit;
-    font-size: 12px;
-    color: var(--text-2);
-    background: transparent;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 4px 10px;
-    cursor: pointer;
-  }
-  .demo-toggle:hover { color: var(--text); border-color: #3a414a; }
-
-  /* Sections */
-  section { display: flex; flex-direction: column; gap: 18px; }
-
-  h2 {
-    margin: 0;
-    font-size: 13px;
-    font-family: var(--font-mono);
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--text-2);
-  }
-
-  .shots {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-    align-items: start;
-  }
-
-  .shot {
-    margin: 0;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    overflow: hidden;
-    background: var(--surface);
-  }
-  .shot img { display: block; width: 100%; height: auto; }
-  .shot figcaption {
-    padding: 10px 14px;
-    border-top: 1px solid var(--border);
-    font-family: var(--font-mono);
-    font-size: 12px;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--muted);
-  }
-  .shot-settings { max-width: 420px; margin: 0 auto; }
-
-  .overlay-shots {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-    align-items: start;
-  }
-  .overlay-shots .shot-wide { grid-column: 1 / -1; }
-  .overlay-shots .shot img { width: auto; max-width: 100%; margin: 0 auto; padding: 22px; }
-
-  .points {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px 40px;
-  }
-  .points li { position: relative; padding-left: 18px; color: var(--text); overflow-wrap: anywhere; }
-  .points li::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 0.62em;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--accent);
-  }
-  .points li span { color: var(--text-2); }
-
-  .steps {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    counter-reset: step;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
-  .steps li {
-    counter-increment: step;
-    display: grid;
-    grid-template-columns: 28px 1fr;
-    gap: 12px;
-    align-items: baseline;
-  }
-  .steps li::before {
-    content: counter(step);
-    font-family: var(--font-mono);
-    font-size: 13px;
-    color: var(--accent);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    text-align: center;
-    padding: 2px 0;
-  }
-  .steps strong { font-weight: 600; }
-  .steps span { color: var(--text-2); }
-  .steps li > div { min-width: 0; overflow-wrap: anywhere; }
-
-  .note {
-    margin: 0;
-    padding: 14px 16px;
-    border: 1px solid var(--border);
-    border-left: 3px solid var(--warn);
-    border-radius: 6px;
-    background: var(--surface);
-    color: var(--text-2);
-    font-size: 15px;
-  }
-  .note strong { color: var(--text); font-weight: 600; }
-
-  .narrow { max-width: 760px; }
-
-  footer {
-    border-top: 1px solid var(--border);
-    padding-top: 22px;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 10px 24px;
-    font-family: var(--font-mono);
-    font-size: 13px;
-    color: var(--muted);
-  }
-
-  @media (max-width: 900px) {
-    .hero { grid-template-columns: 1fr; gap: 40px; padding-top: 12px; }
-    .demo { justify-self: start; max-width: 470px; }
-  }
-
-  @media (max-width: 700px) {
-    .wrap { gap: 56px; }
-    .shots { grid-template-columns: 1fr; }
-    .overlay-shots { grid-template-columns: 1fr; }
-    .points { grid-template-columns: 1fr; }
-    .topnav { gap: 14px; }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .btn, .demo-tile { transition: none; }
-    .demo-lastrow.pulse { animation: none; }
-  }
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#081020;--ink:#f2f4f7;--muted:#a8b8ce;--line:#27354a;--win:#cbf76b;--lose:#ff8975}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Segoe UI",system-ui,sans-serif}
+main,header,footer{width:min(1190px,90%);margin:auto}
+header,footer,nav,.brand,.controls,.options{display:flex;align-items:center;gap:24px;flex-wrap:wrap}
+header,footer{justify-content:space-between;padding:24px 0}
+header{border-bottom:1px solid var(--line)}
+.brand{font-size:19px;font-weight:650;letter-spacing:-.03em;gap:12px}
+a{color:inherit;text-underline-offset:5px}
+nav a,.brand,.cta{text-decoration:none}
+nav,small,footer{font-size:14px;color:var(--muted)}
+a:hover,button:hover{color:var(--win)}
+:focus-visible{outline:3px solid var(--lose);outline-offset:4px}
+section{padding:clamp(54px,7vw,98px) 0;border-bottom:1px solid var(--line)}
+.split{display:grid;grid-template-columns: .9fr 1.1fr;align-items:center;gap:6%}
+h1,h2,h3,p,figure{margin:0}
+h1,h2{letter-spacing:-.052em;line-height:1.04;font-weight:700;text-wrap:balance}
+h1{font-size:clamp(46px,5.75vw,80px)}
+h2{font-size:clamp(35px,4vw,55px)}
+h3{font-size:21px;letter-spacing:-.025em}
+p{color:var(--muted);max-width:49ch;margin:20px 0}
+.lead{font-size:clamp(17px,1.4vw,20px)}
+em{color:var(--win);font-style:normal}
+.label{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--win);margin:0 0 18px}
+.label:before{content:"";display:inline-block;width:25px;border-top:3px solid currentColor;vertical-align:middle;margin-right:10px}
+.controls{margin:30px 0 10px;gap:18px}
+.cta{display:inline-flex;align-items:center;background:var(--win);color:#081020;padding:14px 22px;gap:10px;border-radius:9px;font-weight:700}
+.cta:hover{background:#e2ffa7;color:#081020}
+.shot{display:block;width:100%;border-radius:11px;border:1px solid #394962;box-shadow:0 24px 65px #01061388}
+.hero figure{position:relative;isolation:isolate}
+.hero figure:before{content:"";position:absolute;inset:-7% -5%;z-index:-1;background:radial-gradient(ellipse,#5384c150,transparent 71%)}
+.options{gap:6px;margin-top:18px}
+.hero .options{justify-content:center}
+button{color:var(--muted);font:inherit;font-size:14px;background:none;border:1px solid transparent;cursor:pointer;padding:7px 12px;border-radius:7px}
+button[aria-pressed=true]{color:var(--ink);border-color:#44546b;background:#162439}
+button:before{content:"";display:inline-block;width:8px;height:8px;background:var(--dot,var(--win));border-radius:50%;margin-right:8px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4%}
+.grid p{margin:10px 0 0}
+.grid span{display:block;font-weight:700;color:var(--win);margin-bottom:12px}
+#overlay{grid-template-columns:1.1fr .9fr}
+.stage{display:grid;place-items:center;min-height:290px;border-radius:16px;border:1px solid #34465c;background:linear-gradient(120deg,#153147bb,#12253a30),repeating-linear-gradient(115deg,#20324b 0 1px,#142339 1px 42px)}
+.stage img{max-width:88%;height:auto;box-shadow:0 8px 26px #0005;border-radius:6px}
+#tour figure{min-width:0}
+#tour img{object-fit:contain;max-height:570px;width:auto;max-width:100%;margin:auto}
+#setup .grid{margin:35px 0}
+details{border-top:1px solid var(--line);padding:17px 0}
+summary{font-weight:600;cursor:pointer}
+details p{max-width:80ch;overflow-wrap:anywhere}
+@media(max-width:820px){
+.split,#overlay,.grid{grid-template-columns:1fr;gap:32px}
+#overlay figure{order:2}
+header,footer,nav{gap:14px}header{padding:18px 0}
+p{max-width:60ch}
+.hero figure{max-width:560px;margin:auto}
+.stage{min-height:215px}
+}
+@media(max-width:480px){.brand{font-size:17px}button{padding:6px 8px}.options{gap:2px}.controls{gap:12px}nav{font-size:13px}}
 </style>
 </head>
 <body>
-<div class="wrap">
-
-  <header class="topbar">
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true">M</span>
-      <span>MKS Match Tracker</span>
-    </div>
-    <nav class="topnav">
-      <a href="https://github.com/sgtmarkoes/mks-match-tracker/releases">Releases</a>
-    </nav>
-  </header>
-
-  <section class="hero">
-    <div class="hero-copy">
-      <div class="kicker">Rocket League &middot; Windows 10 / 11</div>
-      <h1>Win or lose, it&rsquo;s already recorded.</h1>
-      <p class="lede">MKS Match Tracker watches Rocket League through the official Stats API and logs every completed match on its own. Wins, losses, win rate and streaks stay current without you touching anything.</p>
-      <div class="actions">
-        <a class="btn" href="https://github.com/sgtmarkoes/mks-match-tracker/releases/latest/download/MksMatchTracker.exe">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M6 11l6 6 6-6"/><path d="M4 21h16"/></svg>
-          Download for Windows
-        </a>
-      </div>
-      <div class="meta">v0.4.0 &middot; single .exe, 165 MB &middot; no installer, no .NET needed</div>
-    </div>
-
-    <div class="demo">
-      <div class="demo-window" id="demoWindow">
-        <div class="demo-titlebar">
-          <span class="demo-icon" aria-hidden="true">M</span>
-          <span class="demo-title">MKS Match Tracker</span>
-          <span class="demo-winbtns" aria-hidden="true"><i>&#8211;</i><i>&#9633;</i><i>&#215;</i></span>
-        </div>
-        <div class="demo-status">
-          <span class="demo-status-left"><span class="dot" id="demoDot"></span><span id="demoStatus">Rocket League running &middot; Waiting for a match</span></span>
-          <span class="demo-pill">Connected</span>
-        </div>
-        <div class="demo-body">
-          <div class="demo-head">
-            <div>
-              <div class="demo-h">Overview</div>
-              <div class="demo-sub">Your Rocket League record, updated automatically.</div>
-            </div>
-            <div class="demo-headbtns" aria-hidden="true"><span class="demo-ghost">Reset stats</span><span class="demo-ghost">Match history &rarr;</span></div>
-          </div>
-
-          <div class="demo-card">
-            <div class="demo-label">WIN RATE</div>
-            <div class="demo-rate" id="demoRate">80.0%</div>
-            <div class="demo-bar" aria-hidden="true"><span class="demo-bar-win" id="demoBarWin"></span><span class="demo-bar-loss" id="demoBarLoss"></span></div>
-            <div class="demo-summary"><span class="w" id="demoSumW">4 wins</span><span class="sep">&middot;</span><span class="l" id="demoSumL">1 loss</span></div>
-          </div>
-
-          <div class="demo-row">
-            <div class="demo-tile win"><div class="demo-label">WINS</div><div class="demo-num" id="demoWins">4</div></div>
-            <div class="demo-tile loss"><div class="demo-label">LOSSES</div><div class="demo-num" id="demoLosses">1</div></div>
-          </div>
-
-          <div class="demo-row">
-            <div class="demo-tile win" id="demoStreakTile">
-              <div class="demo-label" id="demoStreakLabel">CURRENT WIN STREAK</div>
-              <div class="demo-num" id="demoStreak">W 1</div>
-              <div class="demo-detail" id="demoStreakDetail">1 win in a row</div>
-            </div>
-            <div class="demo-tile win">
-              <div class="demo-label">BEST WIN STREAK</div>
-              <div class="demo-num" id="demoBest">W 3</div>
-              <div class="demo-detail" id="demoBestDetail">3 wins in a row</div>
-            </div>
-          </div>
-
-          <div class="demo-last">
-            <div class="demo-label">LAST MATCH</div>
-            <div class="demo-lastrow" id="demoLastRow">
-              <span class="demo-badge win" id="demoBadge">WIN</span>
-              <span class="demo-lasttext" id="demoLastText">Ranked Doubles (2v2) &middot; 4&ndash;0</span>
-              <span class="demo-lasttime" id="demoLastTime">just now</span>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="demo-caption">
-        <span class="demo-tag">Live demo &middot; simulated matches</span>
-        <button class="demo-toggle" id="demoToggle" type="button">Pause</button>
-      </div>
-    </div>
-  </section>
-
-  <section>
-    <h2>The real app</h2>
-    <div class="shots">
-      <figure class="shot">
-        <img src="preview-dashboard.png" alt="MKS Match Tracker dashboard showing win rate, wins, losses, current streak and best win streak" width="625" height="850">
-        <figcaption>Overview</figcaption>
-      </figure>
-      <figure class="shot">
-        <img src="preview-history.png" alt="Match history list with result, playlist, score and time" width="625" height="850">
-        <figcaption>Match history</figcaption>
-      </figure>
-    </div>
-    <figure class="shot shot-settings">
-      <img src="preview-settings.png" alt="Settings view with text size, window size, tray, reset and connection options" width="625" height="1222">
-      <figcaption>Settings</figcaption>
-    </figure>
-  </section>
-
-  <section class="narrow">
-    <h2>Mini overlay</h2>
-    <p class="lede">An optional small always-on-top window that shows wins, losses, win rate and the current streak over Rocket League while you play. Drag it to move it, drag its corner to resize it; it switches to a 2&times;2 layout when it is taller than it is wide.</p>
-    <div class="overlay-shots">
-      <figure class="shot shot-wide">
-        <img src="preview-overlay.png" alt="MKS Mini Overlay in a single row showing 6 wins, 2 losses, 75.0% win rate and a W 2 streak" width="375" height="95">
-        <figcaption>Wide</figcaption>
-      </figure>
-      <figure class="shot">
-        <img src="preview-overlay-large.png" alt="Large MKS Mini Overlay showing 6 wins, 2 losses, 75.0% win rate and a W 2 streak" width="575" height="150">
-        <figcaption>Large</figcaption>
-      </figure>
-      <figure class="shot">
-        <img src="preview-overlay-compact.png" alt="Compact 2 by 2 MKS Mini Overlay showing 6 wins, 2 losses, 75.0% win rate and a W 2 streak" width="325" height="188">
-        <figcaption>Compact 2&times;2</figcaption>
-      </figure>
-    </div>
-    <p class="note">The overlay is a normal Windows window: nothing is injected into Rocket League. It appears only while the game is in the foreground and hides when you switch to another app. Rocket League must be in <strong>Borderless</strong> window mode for the overlay to show over the game; exclusive fullscreen blocks every normal window.</p>
-  </section>
-
-  <section>
-    <h2>What it does</h2>
-    <ul class="points">
-      <li>Detects match start and end on its own <span>through the Rocket League Stats API</span></li>
-      <li>Shows wins, losses, win rate, current streak and best win streak <span>in one compact window</span></li>
-      <li>Keeps a match history <span>with playlist, score and time</span></li>
-      <li>Stores everything locally in SQLite <span>in %LocalAppData%\MKSMatchTracker</span></li>
-      <li>Skips uncertain matches <span>no-contest, replays and abandoned games are never counted as losses</span></li>
-      <li>Shows an optional mini overlay <span>wins, losses, win rate and streak over the game</span></li>
-      <li>Checks GitHub for a newer version <span>and links straight to the download</span></li>
-    </ul>
-  </section>
-
-  <section class="narrow">
-    <h2>Get started</h2>
-    <ol class="steps">
-      <li><div><strong>Download the exe</strong><br><span>Put <code>MksMatchTracker.exe</code> in any folder and run it. No installer.</span></div></li>
-      <li><div><strong>Start Rocket League</strong><br><span>The app connects to the Stats API on 127.0.0.1:49123 by itself.</span></div></li>
-      <li><div><strong>Play a match</strong><br><span>The result appears on the dashboard when the match ends.</span></div></li>
-    </ol>
-    <p class="note"><strong>Stats API disabled?</strong> Open Settings and click <strong>Enable Stats API</strong>. It sets <code>PacketSendRate=1</code> in <code>TAStatsAPI.ini</code> for you; restart Rocket League afterwards. You can also edit the file yourself, the Settings view shows the path.</p>
-    <p class="note"><strong>Windows SmartScreen warning?</strong> The exe is not code-signed, so Windows may warn on first run. Choose <strong>More info</strong>, then <strong>Run anyway</strong>.</p>
-  </section>
-
-  <footer>
-    <span>MKS Match Tracker &middot; v0.4.0</span>
-    <span><a href="https://github.com/sgtmarkoes/mks-match-tracker/releases">All releases</a></span>
-  </footer>
-
+<header>
+<a class="brand" href="#home"><svg width="37" height="24" viewBox="0 0 31 19" aria-hidden="true"><path fill="#cbf76b" d="M0 18 6 1h4l7 9 9-9h5l-6 17h-5l3-9-7 7-7-8-4 10z"/></svg>MKS Match Tracker</a>
+<nav aria-label="Main"><a href="#overlay">Overlay</a><a href="#tour">App tour</a><a href="#setup">Setup</a><a href="https://github.com/sgtmarkoes/mks-match-tracker/releases">Releases ↗</a></nav>
+</header>
+<main id="home">
+<section class="split hero">
+<div>
+<p class="label">Rocket League · Windows</p>
+<h1>Keep track of<br><em>every streak.</em></h1>
+<p class="lead">See your wins, losses and win rate as you play. MKS records completed matches through Rocket League’s Stats API and keeps your history on your PC.</p>
+<div class="controls"><a class="cta" href="https://github.com/sgtmarkoes/mks-match-tracker/releases/latest/download/MksMatchTracker.exe"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true"><path d="M12 2v13m-6-6 6 6 6-6M3 16v5h18v-5"/></svg>Download for Windows</a><a href="https://github.com/sgtmarkoes/mks-match-tracker/releases/tag/v0.5.0">What’s new</a></div>
+<small>v0.5.0 · Windows 10/11 x64 · 165 MB · Standalone EXE</small>
 </div>
-
+<figure>
+<img id="theme" class="shot" src="preview-dashboard.png" alt="Midnight dashboard with six wins, two losses and a two-win streak" width="875" style="height:auto">
+<figcaption class="options" aria-label="Preview color theme" data-target="theme">
+<button aria-pressed="true" data-image="dashboard">Midnight</button>
+<button aria-pressed="false" style="--dot:#63e5a1" data-image="Graphite">Graphite</button>
+<button aria-pressed="false" style="--dot:#62e4f6" data-image="Ocean">Ocean</button>
+</figcaption>
+</figure>
+</section>
+<section class="split" id="overlay">
+<figure>
+<div class="stage"><img id="layout" src="preview-overlay.png" alt="Horizontal overlay showing six wins, two losses, 75% and a two-win streak"></div>
+<figcaption class="options" aria-label="Preview overlay layout" data-target="layout">
+<button aria-pressed="true" data-image="overlay">Horizontal</button>
+<button aria-pressed="false" data-image="overlay-compact">Compact</button>
+<button aria-pressed="false" data-image="overlay-minimal">Minimal</button>
+</figcaption>
+</figure>
+<div>
+<p class="label">Mini overlay</p>
+<h2>Your stats, at a glance.</h2>
+<p>Choose which numbers you want in view. Drag the overlay into place, resize it and lock it to let clicks pass through. Auto layout switches between one and two rows as you resize.</p>
+<p><em>↑ 2</em> means two wins in a row. <strong style="color:var(--lose)">↓ 2</strong> means two losses. Use Borderless mode in Rocket League for the overlay.</p>
+</div>
+</section>
+<section class="split" id="tour">
+<div>
+<p class="label">Inside the app</p>
+<h2>How did doubles go today?</h2>
+<p>Pick Today and Ranked Doubles on the Overview to find out. Check individual scores in History or switch to Current session for a fresh view without resetting anything.</p>
+<p>Preview your overlay before starting the game. Choose a color theme and turn animations on or off under General.</p>
+<div class="options" aria-label="App screenshots" data-target="tourShot">
+<button aria-pressed="true" data-image="history">History</button>
+<button aria-pressed="false" data-image="settings">General</button>
+<button aria-pressed="false" data-image="overlay-settings">Overlay settings</button>
+</div>
+</div>
+<figure><img id="tourShot" class="shot" loading="lazy" src="preview-history.png" alt="Match history showing results, playlists, scores and times"></figure>
+</section>
+<section id="setup">
+<p class="label">Get started</p><h2>Ready for kickoff</h2>
+<div class="grid">
+<div><span>01</span><h3>Open the EXE</h3><p>Save <a href="https://github.com/sgtmarkoes/mks-match-tracker/releases/latest/download/MksMatchTracker.exe">MksMatchTracker.exe</a> in a folder you want to keep. The Windows runtime is included.</p></div>
+<div><span>02</span><h3>Enable the Stats API</h3><p>Go to Settings → Connection. If the API is disabled, choose Enable and confirm the configuration change. Restart Rocket League afterward.</p></div>
+<div><span>03</span><h3>Play a match</h3><p>Check for Connected on the Overview. Keep the tracker open or minimize it to the tray. Results appear when a winner and your player are identified.</p></div>
+</div>
+<details><summary>How do I update without losing history?</summary><p>Exit the tracker, including the tray icon. Replace the old EXE with the new one and reopen it. Your matches and preferences live separately in <code>%LocalAppData%\MKSMatchTracker</code>. Reset excludes previous results from statistics across all filters. Clear history deletes them.</p></details>
+<details><summary>Do I need a plugin or account?</summary><p>No extra account or BakkesMod plugin is required. The tracker reads the <a href="https://www.rocketleague.com/developer/stats-api">official Stats API</a> locally and checks GitHub for updates. The overlay is a separate Windows window.</p></details>
+<details><summary>Why was a match skipped?</summary><p>Replays, no contests and matches without a confirmed result or identifiable player can be skipped. If you changed accounts, use Settings → Connection → Forget tracked player before your next match.</p></details>
+</section>
+</main>
+<footer><span>MKS Match Tracker · v0.5.0</span><nav aria-label="Project"><a href="https://github.com/sgtmarkoes/mks-match-tracker">Source code</a><a href="https://github.com/sgtmarkoes/mks-match-tracker/releases">All releases</a><a href="https://github.com/sgtmarkoes/mks-match-tracker/issues">Report an issue</a></nav></footer>
 <script>
-(function () {
-  var MATCHES = [
-    { o: 'W', p: 'Ranked Doubles (2v2)', s: '4\u20132' },
-    { o: 'W', p: 'Ranked Doubles (2v2)', s: '3\u20131' },
-    { o: 'W', p: 'Ranked Standard (3v3)', s: '5\u20134' },
-    { o: 'L', p: 'Ranked Doubles (2v2)', s: '1\u20133' },
-    { o: 'W', p: 'Ranked Doubles (2v2)', s: '4\u20130' },
-    { o: 'W', p: 'Ranked Doubles (2v2)', s: '3\u20132' },
-    { o: 'L', p: 'Ranked Doubles (2v2)', s: '2\u20133' },
-    { o: 'L', p: 'Ranked Standard (3v3)', s: '0\u20132' },
-    { o: 'W', p: 'Ranked Doubles (2v2)', s: '6\u20135' },
-    { o: 'W', p: 'Ranked Doubles (2v2)', s: '4\u20131' },
-    { o: 'W', p: 'Ranked Doubles (2v2)', s: '3\u20130' },
-    { o: 'W', p: 'Ranked Doubles (2v2)', s: '2\u20131' }
-  ];
-  var START = 5;
-
-  var el = function (id) { return document.getElementById(id); };
-  var rateEl = el('demoRate'), winsEl = el('demoWins'), lossesEl = el('demoLosses');
-  var sumW = el('demoSumW'), sumL = el('demoSumL');
-  var barWin = el('demoBarWin'), barLoss = el('demoBarLoss');
-  var streakTile = el('demoStreakTile'), streakLabel = el('demoStreakLabel');
-  var streakEl = el('demoStreak'), streakDetail = el('demoStreakDetail');
-  var bestEl = el('demoBest'), bestDetail = el('demoBestDetail');
-  var lastRow = el('demoLastRow'), badge = el('demoBadge'), lastText = el('demoLastText');
-  var statusEl = el('demoStatus'), dot = el('demoDot');
-  var toggle = el('demoToggle');
-
-  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var applied = MATCHES.slice(0, reduce ? MATCHES.length : START);
-  var idx = applied.length;
-  var paused = reduce;
-  var timer = null;
-
-  function stats(list) {
-    var wins = 0, losses = 0, cur = null, curLen = 0, best = 0, run = 0;
-    for (var i = 0; i < list.length; i++) {
-      var m = list[i];
-      if (m.o === 'W') { wins++; run++; if (run > best) best = run; } else { losses++; run = 0; }
-      if (cur === m.o) { curLen++; } else { cur = m.o; curLen = 1; }
-    }
-    var total = wins + losses;
-    return { wins: wins, losses: losses, rate: total ? (wins / total * 100) : 0, cur: cur, curLen: curLen, best: best };
+for (const group of document.querySelectorAll('[data-target]')) {
+  const shot = document.getElementById(group.dataset.target);
+  for (const button of group.querySelectorAll('button')) {
+    button.addEventListener('click', () => {
+      for (const peer of group.querySelectorAll('button')) peer.setAttribute('aria-pressed', String(peer === button));
+      shot.src = 'preview-' + button.dataset.image + '.png';
+      shot.alt = button.textContent + ' preview in MKS Match Tracker';
+    });
   }
-
-  function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
-
-  function render() {
-    var st = stats(applied);
-    rateEl.textContent = st.rate.toFixed(1) + '%';
-    winsEl.textContent = st.wins;
-    lossesEl.textContent = st.losses;
-    sumW.textContent = plural(st.wins, 'win');
-    sumL.textContent = plural(st.losses, 'loss');
-    barWin.style.flex = st.wins > 0 ? String(st.wins) : '0 0 0px';
-    barLoss.style.flex = st.losses > 0 ? String(st.losses) : '0 0 0px';
-
-    if (st.cur === 'W') {
-      streakTile.className = 'demo-tile win';
-      streakLabel.textContent = 'CURRENT WIN STREAK';
-      streakEl.textContent = 'W ' + st.curLen;
-      streakDetail.textContent = plural(st.curLen, 'win') + ' in a row';
-    } else if (st.cur === 'L') {
-      streakTile.className = 'demo-tile loss';
-      streakLabel.textContent = 'CURRENT LOSS STREAK';
-      streakEl.textContent = 'L ' + st.curLen;
-      streakDetail.textContent = plural(st.curLen, 'loss') + ' in a row';
-    } else {
-      streakTile.className = 'demo-tile';
-      streakLabel.textContent = 'CURRENT STREAK';
-      streakEl.textContent = '\u2014';
-      streakDetail.textContent = 'No matches yet';
-    }
-
-    if (st.best > 0) {
-      bestEl.textContent = 'W ' + st.best;
-      bestDetail.textContent = plural(st.best, 'win') + ' in a row';
-    } else {
-      bestEl.textContent = '0';
-      bestDetail.textContent = 'No wins yet';
-    }
-
-    var last = applied[applied.length - 1];
-    if (last) {
-      badge.textContent = last.o === 'W' ? 'WIN' : 'LOSS';
-      badge.className = 'demo-badge ' + (last.o === 'W' ? 'win' : 'loss');
-      lastText.textContent = last.p + ' \u00b7 ' + last.s;
-    }
-  }
-
-  function setStatus(text, busy) {
-    statusEl.textContent = text;
-    dot.className = busy ? 'dot busy' : 'dot';
-  }
-
-  function schedule(ms) {
-    clearTimeout(timer);
-    if (paused) { return; }
-    timer = setTimeout(step, ms);
-  }
-
-  function step() {
-    if (paused) { return; }
-    if (idx >= MATCHES.length) {
-      applied = MATCHES.slice(0, START);
-      idx = START;
-      render();
-      schedule(1800);
-      return;
-    }
-
-    var next = MATCHES[idx];
-    setStatus('Match in progress \u00b7 ' + next.s, true);
-    timer = setTimeout(function () {
-      if (paused) { return; }
-      applied.push(next);
-      idx++;
-      render();
-      setStatus('Rocket League running \u00b7 Waiting for a match', false);
-      lastRow.classList.remove('pulse');
-      void lastRow.offsetWidth;
-      lastRow.classList.add('pulse');
-      schedule(2400);
-    }, 1500);
-  }
-
-  toggle.addEventListener('click', function () {
-    paused = !paused;
-    toggle.textContent = paused ? 'Play' : 'Pause';
-    if (paused) {
-      clearTimeout(timer);
-      setStatus('Rocket League running \u00b7 Waiting for a match', false);
-    } else {
-      schedule(600);
-    }
-  });
-
-  render();
-
-  if (reduce) {
-    toggle.hidden = true;
-  } else {
-    schedule(1400);
-  }
-})();
+}
 </script>
 </body>
 </html>

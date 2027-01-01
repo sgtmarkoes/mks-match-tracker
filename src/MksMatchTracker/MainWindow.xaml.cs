@@ -57,12 +57,23 @@ public partial class MainWindow : Window
         InitializeComponent();
 
         _settings = _services.Settings.Current;
+        _opacityTimer.Tick += (_, _) => SaveOpacity();
         _tray = new TrayIconService();
         _tray.OpenRequested += RestoreFromTray;
         _tray.ExitRequested += ExitFromTray;
 
         HistoryItems.ItemsSource = _history;
 
+        Closing += (_, args) =>
+        {
+            if (_services.Tracker.PendingCount == 0) return;
+            if (!ConfirmDialog.Show(this, "Unsaved matches", "Some matches are waiting for a retry. Closing now will lose these matches. Keep the tracker open to retry automatically.", "Close anyway"))
+            {
+                _isExiting = false;
+                args.Cancel = true;
+            }
+        };
+        _services.Tracker.MatchSkipped += OnSkipped;
         _services.Tracker.MatchRecorded += OnMatchRecorded;
         _services.Tracker.StatusChanged += OnTrackerStatusChanged;
         _services.StatsClient.StateChanged += OnApiStateChanged;
@@ -75,11 +86,16 @@ public partial class MainWindow : Window
 
     public void ShowView(AppView view)
     {
+        bool changed = _currentView != view;
         _currentView = view;
+        Nav0.Foreground = GetBrush(view == AppView.Dashboard ? "WinBrush" : "TextSecondaryBrush");
+        Nav1.Foreground = GetBrush(view == AppView.History ? "WinBrush" : "TextSecondaryBrush");
+        Nav2.Foreground = GetBrush(view == AppView.Settings ? "WinBrush" : "TextSecondaryBrush");
         DashboardView.Visibility = view == AppView.Dashboard ? Visibility.Visible : Visibility.Collapsed;
         HistoryView.Visibility = view == AppView.History ? Visibility.Visible : Visibility.Collapsed;
         SettingsView.Visibility = view == AppView.Settings ? Visibility.Visible : Visibility.Collapsed;
 
+        if (changed) Fade(view == AppView.Dashboard ? DashboardView : view == AppView.Settings ? SettingsView : HistoryView);
         if (view != AppView.Settings)
         {
             SettingsNoticeText.Visibility = Visibility.Collapsed;
@@ -114,10 +130,12 @@ public partial class MainWindow : Window
         SyncStartupSetting();
         ApplyTextSize(_settings.TextSize);
         ApplyWindowSize(_settings.WindowSize, center: _services.AutoStart);
+        InitializePersonalization();
         ApplySettingsToControls();
 
         _initializing = false;
 
+        ShowView(AppView.Dashboard);
         RefreshAll();
         RefreshSettingsInfo();
         UpdateStatus();
@@ -133,7 +151,7 @@ public partial class MainWindow : Window
         }
 
         _services.Start();
-        _ = CheckForUpdatesAsync(manual: false);
+        if (_services.AutoStart) _ = CheckForUpdatesAsync(manual: false);
     }
 
     private static Version CurrentVersion =>
@@ -256,6 +274,7 @@ public partial class MainWindow : Window
     private void Window_Closed(object? sender, EventArgs e)
     {
         _isExiting = true;
+        _services.Tracker.MatchSkipped -= OnSkipped;
         _services.Tracker.MatchRecorded -= OnMatchRecorded;
         _services.Tracker.StatusChanged -= OnTrackerStatusChanged;
         _services.StatsClient.StateChanged -= OnApiStateChanged;
@@ -263,6 +282,7 @@ public partial class MainWindow : Window
         _overlaySyncTimer?.Stop();
         _overlay?.Close();
         _overlay = null;
+        SaveOpacity();
         _tray.Dispose();
         _services.Dispose();
     }
@@ -479,10 +499,19 @@ public partial class MainWindow : Window
             HideOverlay();
         }
 
-        UpdateOverlayOptionsVisibility();
+        UpdatePreview();
         ShowSettingsNotice(enabled
             ? "Mini overlay enabled. It appears over Rocket League while the game is in the foreground."
             : "Mini overlay disabled.");
+    }
+
+    private readonly DispatcherTimer _opacityTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
+
+    private void SaveOpacity()
+    {
+        if (!_opacityTimer.IsEnabled) return;
+        _opacityTimer.Stop();
+        _services.Settings.Update(settings => settings.OverlayOpacity = _settings.OverlayOpacity);
     }
 
     private void OverlayOpacitySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -498,8 +527,10 @@ public partial class MainWindow : Window
             AppSettings.MaxOverlayOpacity);
         OverlayOpacityValueText.Text = FormatOpacity(opacity);
         _settings.OverlayOpacity = opacity;
-        _services.Settings.Update(settings => settings.OverlayOpacity = opacity);
+        _opacityTimer.Stop();
+        _opacityTimer.Start();
         _overlay?.SetOpacity(opacity);
+        PreviewStrip.Opacity = opacity;
     }
 
     private void ResetOverlayPositionButton_Click(object sender, RoutedEventArgs e)
@@ -537,6 +568,11 @@ public partial class MainWindow : Window
 
     private void ApplyOverlayPreset(double width, double height)
     {
+        if (_overlay != null)
+        {
+            _overlay.SetSize(width, height);
+            return;
+        }
         _settings.OverlayWidth = width;
         _settings.OverlayHeight = height;
         _services.Settings.Update(settings =>
@@ -544,7 +580,8 @@ public partial class MainWindow : Window
             settings.OverlayWidth = width;
             settings.OverlayHeight = height;
         });
-        _overlay?.SetSize(width, height);
+        UpdatePreview();
+
     }
 
     private void ShowOverlay()
@@ -552,9 +589,10 @@ public partial class MainWindow : Window
         if (_overlay is null)
         {
             _overlay = new OverlayWindow(_services.Settings);
+            _overlay.BoundsSaved += UpdatePreview;
         }
 
-        _overlay.UpdateStats(ComputeStats());
+        _overlay.UpdateStats(_displayStats);
         StartOverlaySync();
     }
 
@@ -635,24 +673,23 @@ public partial class MainWindow : Window
         ShowSettingsNotice(message);
     }
 
-    private void UpdateOverlayOptionsVisibility()
-    {
-        OverlayOptionsPanel.Visibility = _settings.OverlayEnabled ? Visibility.Visible : Visibility.Collapsed;
-    }
-
     private static string FormatOpacity(double opacity)
     {
         return Math.Round(opacity * 100).ToString(CultureInfo.InvariantCulture) + "%";
     }
 
-    private DashboardStats ComputeStats()
+    private void ForgetPlayer_Click(object sender, RoutedEventArgs e)
     {
-        List<MatchOutcome> outcomes = _services.Repository.GetMatches()
-            .Where(match => match.IsCounted)
-            .Reverse()
-            .Select(match => match.Outcome)
-            .ToList();
-        return StatsCalculator.Compute(outcomes);
+        if (!ConfirmDialog.Show(this, "Forget tracked player?", "The next eligible match will identify the player again. Match history is preserved.", "Forget player")) return;
+        _services.Tracker.ForgetPlayer();
+        ShowSettingsNotice("Player identity cleared.");
+    }
+
+    private bool WaitingForSave()
+    {
+        if (_services.Tracker.PendingCount == 0) return false;
+        MessageBox.Show(this, "Wait for pending matches to save before clearing or resetting.", "MKS Match Tracker");
+        return true;
     }
 
     private void ClearHistoryButton_Click(object sender, RoutedEventArgs e)
@@ -669,6 +706,7 @@ public partial class MainWindow : Window
 
         try
         {
+            if (WaitingForSave()) return;
             int deleted = _services.Repository.ClearHistory();
             RefreshAll();
             ShowSettingsNotice(deleted == 0 ? "Match history was already empty." : "Match history cleared.");
@@ -689,16 +727,8 @@ public partial class MainWindow : Window
         string? message = ConfirmAndResetStatistics();
         if (message is not null)
         {
-            ShowSettingsNotice(message);
-        }
-    }
-
-    private void QuickResetButton_Click(object sender, RoutedEventArgs e)
-    {
-        string? message = ConfirmAndResetStatistics();
-        if (message is not null)
-        {
-            ShowDashboardNotice(message);
+            if (_currentView == AppView.Dashboard) ShowDashboardNotice(message);
+            else ShowSettingsNotice(message);
         }
     }
 
@@ -707,7 +737,7 @@ public partial class MainWindow : Window
         bool confirmed = ConfirmDialog.Show(
             this,
             "Reset all statistics?",
-            "This resets wins, losses, win rate and streaks to zero. Your match history stays visible, but existing matches will no longer count toward statistics. This cannot be undone.",
+            "This resets wins, losses, win rate and streaks for all playlists and periods, including those outside the current filters. Your match history stays visible, but existing matches will no longer count toward statistics. This cannot be undone.",
             "Reset statistics");
         if (!confirmed)
         {
@@ -716,6 +746,7 @@ public partial class MainWindow : Window
 
         try
         {
+            if (WaitingForSave()) return null;
             int updated = _services.Repository.ResetStatistics();
             RefreshAll();
             return updated == 0
@@ -782,10 +813,12 @@ public partial class MainWindow : Window
         StartWithWindowsToggle.IsChecked = _settings.StartWithWindows;
         MinimizeToTrayToggle.IsChecked = _settings.MinimizeToTray;
 
+        LockOverlay.IsChecked = _settings.OverlayLocked;
+        LayoutButton.Content = $"Layout: {_settings.OverlayLayout}  ▾";
         OverlayToggle.IsChecked = _settings.OverlayEnabled;
         OverlayOpacitySlider.Value = Math.Round(_settings.OverlayOpacity * 100);
         OverlayOpacityValueText.Text = FormatOpacity(_settings.OverlayOpacity);
-        UpdateOverlayOptionsVisibility();
+        UpdatePreview();
     }
 
     private static void ApplyTextSize(TextSizeOption option)
@@ -853,9 +886,9 @@ public partial class MainWindow : Window
     {
         (double width, double height) = option switch
         {
-            WindowSizeOption.Compact => (400d, 580d),
-            WindowSizeOption.Large => (620d, 800d),
-            _ => (500d, 680d)
+            WindowSizeOption.Compact => (480d, 570d),
+            WindowSizeOption.Large => (880d, 760d),
+            _ => (700d, 650d)
         };
 
         if (WindowState == WindowState.Maximized)
@@ -892,129 +925,144 @@ public partial class MainWindow : Window
         Top = Math.Max(workArea.Top, Math.Min(Top, workArea.Bottom - Height));
     }
 
+    private DateTime _sessionStart = DateTime.UtcNow;
+    private string _period = "Since reset";
+    private string? _playlist;
+    private DashboardStats _displayStats = DashboardStats.Empty;
+    private IReadOnlyList<MatchRecord> _matches = Array.Empty<MatchRecord>();
+
     private void RefreshAll()
     {
-        IReadOnlyList<MatchRecord> matches = _services.Repository.GetMatches();
-        DashboardStats stats = UpdateDashboard(matches);
-        UpdateHistory(matches);
-        _overlay?.UpdateStats(stats);
+        _matches = _services.Repository.GetMatches();
+        UpdateDashboard();
+        if (_currentView == AppView.History) RefreshHistory();
     }
 
-    private void RefreshDashboard()
-    {
-        UpdateDashboard(_services.Repository.GetMatches());
-    }
+    private void RefreshHistory() => UpdateHistory(_matches);
 
-    private void RefreshHistory()
+    private void OnSkipped(string reason)
     {
-        UpdateHistory(_services.Repository.GetMatches());
-    }
-
-    private DashboardStats UpdateDashboard(IReadOnlyList<MatchRecord> matches)
-    {
-        List<MatchOutcome> outcomes = matches
-            .Where(match => match.IsCounted)
-            .Reverse()
-            .Select(match => match.Outcome)
-            .ToList();
-        DashboardStats stats = StatsCalculator.Compute(outcomes);
-
-        WinsValue.Text = stats.Wins.ToString(CultureInfo.InvariantCulture);
-        LossesValue.Text = stats.Losses.ToString(CultureInfo.InvariantCulture);
-        WinRateValue.Text = stats.WinRate.ToString("0.0", CultureInfo.InvariantCulture) + "%";
-        WinLossSummaryText.Inlines.Clear();
-        WinLossSummaryText.Inlines.Add(new Run($"{stats.Wins} {(stats.Wins == 1 ? "win" : "wins")}")
+        if (!reason.StartsWith("Match skipped") && !reason.StartsWith("Match could")) return;
+        Dispatcher.BeginInvoke(new Action(() =>
         {
-            Foreground = GetBrush("WinBrush")
+            TrackingWarning.Text = reason;
+            TrackingWarning.Visibility = Visibility.Visible;
+        }));
+    }
+
+    private void Choose(System.Windows.Controls.Button button, IEnumerable<string> options, Action<string> select)
+    {
+        var menu = new ContextMenu { PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        foreach (string option in options)
+        {
+            var item = new MenuItem { Header = option };
+            item.Click += (_, _) => select(option);
+            menu.Items.Add(item);
+        }
+        menu.IsOpen = true;
+    }
+
+    private void Period_Click(object sender, RoutedEventArgs e) =>
+        Choose(PeriodButton, new[] { "Since reset", "Current session", "Today" }, value =>
+        {
+            _period = value;
+            UpdateDashboard();
         });
-        WinLossSummaryText.Inlines.Add(new Run("  ·  ") { Foreground = GetBrush("TextMutedBrush") });
-        WinLossSummaryText.Inlines.Add(new Run($"{stats.Losses} {(stats.Losses == 1 ? "loss" : "losses")}")
+
+    private void Playlist_Click(object sender, RoutedEventArgs e) =>
+        Choose(PlaylistButton, _matches.Where(m => m.IsCounted).Select(m => m.PlaylistName)
+            .Distinct().OrderBy(n => n).Prepend("All playlists"), value =>
         {
-            Foreground = GetBrush("LossBrush")
+            _playlist = value == "All playlists" ? null : value;
+            UpdateDashboard();
         });
-        UpdateWinLossBar(stats.Wins, stats.Losses);
 
-        if (stats.CurrentStreakOutcome is MatchOutcome streakOutcome && stats.CurrentStreakLength > 0)
-        {
-            bool streakWin = streakOutcome == MatchOutcome.Win;
-            int length = stats.CurrentStreakLength;
-            CurrentStreakValue.Text = (streakWin ? "W " : "L ") + length.ToString(CultureInfo.InvariantCulture);
-            CurrentStreakValue.Foreground = GetBrush(streakWin ? "WinBrush" : "LossBrush");
-            CurrentStreakTile.Background = GetBrush(streakWin ? "WinTintBrush" : "LossTintBrush");
-            CurrentStreakTile.BorderBrush = GetBrush(streakWin ? "WinBorderBrush" : "LossBorderBrush");
-            CurrentStreakLabel.Text = streakWin ? "CURRENT WIN STREAK" : "CURRENT LOSS STREAK";
-            CurrentStreakDetail.Text = length == 1
-                ? (streakWin ? "1 win in a row" : "1 loss in a row")
-                : $"{length} {(streakWin ? "wins" : "losses")} in a row";
-        }
-        else
-        {
-            CurrentStreakValue.Text = "—";
-            CurrentStreakValue.Foreground = GetBrush("TextMutedBrush");
-            CurrentStreakTile.Background = GetBrush("SurfaceBrush");
-            CurrentStreakTile.BorderBrush = GetBrush("BorderBrush");
-            CurrentStreakLabel.Text = "CURRENT STREAK";
-            CurrentStreakDetail.Text = "No matches yet";
-        }
-
-        if (stats.HighestWinStreak > 0)
-        {
-            HighestStreakValue.Text = "W " + stats.HighestWinStreak.ToString(CultureInfo.InvariantCulture);
-            HighestStreakValue.Foreground = GetBrush("WinBrush");
-            HighestStreakDetail.Text = stats.HighestWinStreak == 1 ? "1 win in a row" : $"{stats.HighestWinStreak} wins in a row";
-        }
-        else
-        {
-            HighestStreakValue.Text = "0";
-            HighestStreakValue.Foreground = GetBrush("TextSecondaryBrush");
-            HighestStreakDetail.Text = "No wins yet";
-        }
-
-        MatchRecord? last = matches.Count > 0 ? matches[0] : null;
-        if (last is null)
-        {
-            LastResultText.Text = "—";
-            LastResultText.Foreground = GetBrush("TextMutedBrush");
-            LastResultBadge.Background = GetBrush("SurfaceAltBrush");
-            LastResultBadge.BorderBrush = GetBrush("BorderBrush");
-            LastMatchText.Text = "No matches recorded yet.";
-            LastMatchTime.Text = string.Empty;
-            return stats;
-        }
-
-        bool win = last.Outcome == MatchOutcome.Win;
-        LastResultText.Text = win ? "WIN" : "LOSS";
-        LastResultText.Foreground = GetBrush(win ? "WinBrush" : "LossBrush");
-        LastResultBadge.Background = GetBrush(win ? "WinTintBrush" : "LossTintBrush");
-        LastResultBadge.BorderBrush = GetBrush(win ? "WinBorderBrush" : "LossBorderBrush");
-
-        string details = $"{last.PlaylistName}  ·  {MatchRowViewModel.FormatScore(last)}";
-        if (!last.IsCounted)
-        {
-            details += "  ·  Excluded";
-        }
-
-        LastMatchText.Text = details;
-        LastMatchTime.Text = MatchRowViewModel.FormatPlayedTime(last.PlayedAtUtc.ToLocalTime());
-        return stats;
+    private void LockOverlay_Click(object sender, RoutedEventArgs e)
+    {
+        _settings.OverlayLocked = LockOverlay.IsChecked == true;
+        _services.Settings.Update(x => x.OverlayLocked = _settings.OverlayLocked);
+        _overlay?.ApplyLock();
     }
 
-    private void UpdateWinLossBar(int wins, int losses)
-    {
-        if (wins <= 0 && losses <= 0)
+    private void Layout_Click(object sender, RoutedEventArgs e) =>
+        Choose(LayoutButton, Enum.GetNames<OverlayLayout>(), value =>
         {
-            WinBarColumn.Width = new GridLength(0, GridUnitType.Star);
-            LossBarColumn.Width = new GridLength(0, GridUnitType.Star);
-            BarGapColumn.Width = new GridLength(0);
-            WinLossBar.Visibility = Visibility.Collapsed;
-            return;
+            _settings.OverlayLayout = Enum.Parse<OverlayLayout>(value);
+            _services.Settings.Update(x => x.OverlayLayout = _settings.OverlayLayout);
+            LayoutButton.Content = $"Layout: {value}  ▾";
+            _overlay?.ApplyLayout();
+            UpdatePreview();
+        });
+
+    private static Geometry Gauge(double fraction)
+    {
+        if (fraction <= 0) return Geometry.Empty;
+        const double start = 135;
+        double angle = (start + 270 * fraction) * Math.PI / 180;
+        var arc = new StreamGeometry();
+        using (var ctx = arc.Open())
+        {
+            double offset = 94 / Math.Sqrt(2);
+            ctx.BeginFigure(new System.Windows.Point(103 - offset, 103 + offset), false, false);
+            ctx.ArcTo(new System.Windows.Point(103 + 94 * Math.Cos(angle), 103 + 94 * Math.Sin(angle)),
+                new System.Windows.Size(94, 94), 0, fraction > 2.0 / 3, SweepDirection.Clockwise, true, false);
         }
+        arc.Freeze();
+        return arc;
+    }
 
-        WinLossBar.Visibility = Visibility.Visible;
-
-        WinBarColumn.Width = new GridLength(Math.Max(wins, 0), GridUnitType.Star);
-        LossBarColumn.Width = new GridLength(Math.Max(losses, 0), GridUnitType.Star);
-        BarGapColumn.Width = new GridLength(wins > 0 && losses > 0 ? 2 : 0);
+    private void UpdateDashboard()
+    {
+        if (!_matches.Any(m => m.IsCounted && m.PlaylistName == _playlist)) _playlist = null;
+        PeriodButton.Content = _period + "   ▾";
+        PlaylistButton.Content = (_playlist ?? "All playlists") + "   ▾";
+        DateTime from = _period switch
+        {
+            "Current session" => _sessionStart,
+            "Today" => DateTime.Today.ToUniversalTime(),
+            _ => DateTime.MinValue
+        };
+        var rows = _matches.Where(m => m.IsCounted && m.PlayedAtUtc >= from &&
+            (_playlist == null || m.PlaylistName == _playlist)).ToList();
+        var stats = StatsCalculator.Compute(rows.Select(m => m.Outcome).Reverse().ToArray());
+        bool changed = _displayStats != stats;
+        _displayStats = stats;
+        QuickReset.IsEnabled = _matches.Any(m => m.IsCounted);
+        _overlay?.UpdateStats(stats, changed);
+        UpdatePreview();
+        if (changed && DashboardView.IsVisible)
+        {
+            Fade(WinsValue);
+            Fade(LossesValue);
+            Fade(FormStrip);
+        }
+        Ring.Data = Gauge(1);
+        Ring.Stroke = GetBrush(rows.Count == 0 ? "BorderBrush" : "LossBrush");
+        PaintGauge(stats.WinRate / 100);
+        WinRateValue.Text = rows.Count == 0 ? "—" : stats.WinRate.ToString("0.#", CultureInfo.InvariantCulture) + "%";
+        MatchCount.Text = rows.Count == 1 ? "1 MATCH" : $"{rows.Count} MATCHES";
+        PaintCount(WinsValue, stats.Wins);
+        PaintCount(LossesValue, stats.Losses);
+        int n = stats.CurrentStreakLength;
+        bool win = stats.CurrentStreakOutcome == MatchOutcome.Win;
+        CurrentStreakValue.Text = n == 0 ? "—" : win ? $"↑ {n} {(n == 1 ? "win" : "wins")}" : $"↓ {n} {(n == 1 ? "loss" : "losses")}";
+        CurrentStreakValue.Foreground = GetBrush(n == 0 ? "TextMutedBrush" : win ? "WinBrush" : "LossBrush");
+        HighestStreakValue.Text = stats.HighestWinStreak == 1 ? "1 win" : $"{stats.HighestWinStreak} wins";
+        FormStrip.Children.Clear();
+        foreach (var m in rows.Take(10).Reverse())
+        {
+            bool won = m.Outcome == MatchOutcome.Win;
+            FormStrip.Children.Add(new Border
+            {
+                Background = GetBrush(won ? "WinTintBrush" : "LossTintBrush"),
+                CornerRadius = new CornerRadius(5), Margin = new Thickness(2), Padding = new Thickness(0,4,0,4),
+                ToolTip = $"{m.PlaylistName}  {MatchRowViewModel.FormatScore(m)}",
+                Child = new TextBlock { Text = won ? "W" : "L", FontWeight = FontWeights.Bold,
+                    TextAlignment = TextAlignment.Center, Foreground = GetBrush(won ? "WinBrush" : "LossBrush") }
+            });
+        }
+        Recent.ItemsSource = rows.Take(3).Select(m => new MatchRowViewModel(m)).ToArray();
+        EmptyText.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void UpdateHistory(IReadOnlyList<MatchRecord> matches)
@@ -1044,6 +1092,11 @@ public partial class MainWindow : Window
         {
             StatsApiConfigText.Text =
                 "Stats API: not configured. Create TAStatsAPI.ini with PacketSendRate above 0, then restart Rocket League.";
+            StatsApiConfigText.Foreground = GetBrush("WarningBrush");
+        }
+        else if (!config.Enabled && config.Error != null)
+        {
+            StatsApiConfigText.Text = config.Error;
             StatsApiConfigText.Foreground = GetBrush("WarningBrush");
         }
         else if (!config.Enabled)
@@ -1161,6 +1214,16 @@ public partial class MainWindow : Window
             statusText = "Rocket League not running";
             statusBrush = GetBrush("TextMutedBrush");
         }
+        else if (!_services.StatsConfig.Enabled)
+        {
+            statusText = "Rocket League running · Check API settings";
+            statusBrush = GetBrush("WarningBrush");
+        }
+        else if (_services.StatsConfig.Port != _services.StatsClient.Port)
+        {
+            statusText = "API port changed · Restart tracker";
+            statusBrush = GetBrush("WarningBrush");
+        }
         else if (_apiState != StatsApiConnectionState.Connected)
         {
             statusText = "Rocket League running · Establishing connection…";
@@ -1168,7 +1231,7 @@ public partial class MainWindow : Window
         }
         else
         {
-            statusText = "Rocket League running · Waiting for a match";
+            statusText = "Rocket League running";
             statusBrush = GetBrush("WinBrush");
         }
 
@@ -1200,7 +1263,7 @@ public partial class MainWindow : Window
 
         ApiStatusText.Text = apiText;
         ApiStatusText.Foreground = apiBrush;
-        ApiDot.Fill = apiBrush;
+
     }
 
     private void ShowSettingsNotice(string message)
@@ -1237,7 +1300,14 @@ public partial class MainWindow : Window
 
     private void OnMatchRecorded(MatchRecord record)
     {
-        Dispatcher.BeginInvoke(new Action(RefreshAll));
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (_services.Tracker.PendingCount == 0) TrackingWarning.Visibility = Visibility.Collapsed;
+            RefreshAll();
+            if (record.PlayedAtUtc >= (_period == "Current session" ? _sessionStart : DateTime.MinValue)
+                && (_playlist is null || record.PlaylistName == _playlist))
+                SlideLatestResult();
+        }));
     }
 
     private void OnTrackerStatusChanged(TrackerStatus status)
@@ -1253,10 +1323,17 @@ public partial class MainWindow : Window
 
     private void OnGameRunningChanged(bool running)
     {
-        _gameRunning = running;
+        var changedAt = DateTime.UtcNow;
         Dispatcher.BeginInvoke(new Action(() =>
         {
+            _gameRunning = running;
+            if (running) _sessionStart = changedAt;
             UpdateStatus();
+            if (running)
+            {
+                RefreshSettingsInfo();
+                UpdateDashboard();
+            }
             SyncOverlayToGame();
         }));
     }

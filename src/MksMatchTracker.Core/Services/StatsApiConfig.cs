@@ -54,6 +54,7 @@ public sealed record StatsApiConfig(
             bool inSection = false;
             bool sectionFound = false;
             int port = DefaultPort;
+            int webPort = 49124;
             float rate = 0;
 
             foreach (string rawLine in File.ReadLines(path))
@@ -89,16 +90,14 @@ public sealed record StatsApiConfig(
                 string key = line[..equals].Trim();
                 string value = line[(equals + 1)..].Trim();
 
-                if (key.Equals("Port", StringComparison.OrdinalIgnoreCase) &&
-                    int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedPort))
+                if (key.Equals("Port", StringComparison.OrdinalIgnoreCase))
+                    int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out port);
+                else if (key.Equals("WebPort", StringComparison.OrdinalIgnoreCase))
                 {
-                    port = parsedPort;
+                    if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out webPort)) webPort = -1;
                 }
-                else if (key.Equals("PacketSendRate", StringComparison.OrdinalIgnoreCase) &&
-                         float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsedRate))
-                {
-                    rate = parsedRate;
-                }
+                else if (key.Equals("PacketSendRate", StringComparison.OrdinalIgnoreCase))
+                    float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out rate);
             }
 
             if (!sectionFound)
@@ -112,7 +111,9 @@ public sealed record StatsApiConfig(
                     Error: "[TAGame.MatchStatsExporter_TA] section was not found.");
             }
 
-            bool enabled = rate > 0 && port > 0;
+            if (port is < 1 or > 65535 || webPort is < 0 or > 65535 || port == webPort)
+                return new StatsApiConfig(true, false, port, rate, path, "Check Port (1–65535) and WebPort (0–65535). They must differ.");
+            bool enabled = float.IsFinite(rate) && rate > 0;
             return new StatsApiConfig(true, enabled, port, rate, path, null);
         }
         catch (Exception ex)

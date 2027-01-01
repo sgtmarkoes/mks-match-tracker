@@ -3,26 +3,26 @@
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime">
 
     <!-- Palette -->
-    <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#14161A" />
-    <SolidColorBrush x:Key="TitleBarBrush" Color="#101216" />
-    <SolidColorBrush x:Key="StatusBarBrush" Color="#171A1F" />
-    <SolidColorBrush x:Key="SurfaceBrush" Color="#1A1D22" />
-    <SolidColorBrush x:Key="SurfaceAltBrush" Color="#1E2228" />
-    <SolidColorBrush x:Key="SurfaceHoverBrush" Color="#242A31" />
-    <SolidColorBrush x:Key="BorderBrush" Color="#2A2F36" />
-    <SolidColorBrush x:Key="SeparatorBrush" Color="#252A31" />
+    <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#081020" />
+    <SolidColorBrush x:Key="TitleBarBrush" Color="#070E1C" />
+    <SolidColorBrush x:Key="StatusBarBrush" Color="#101C30" />
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#101C30" />
+    <SolidColorBrush x:Key="SurfaceAltBrush" Color="#15233A" />
+    <SolidColorBrush x:Key="SurfaceHoverBrush" Color="#1E3048" />
+    <SolidColorBrush x:Key="BorderBrush" Color="#344257" />
+    <SolidColorBrush x:Key="SeparatorBrush" Color="#25344A" />
     <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F2F4F7" />
     <SolidColorBrush x:Key="TextSecondaryBrush" Color="#A7B0BB" />
-    <SolidColorBrush x:Key="TextMutedBrush" Color="#727C88" />
-    <SolidColorBrush x:Key="WinBrush" Color="#3DDC84" />
-    <SolidColorBrush x:Key="LossBrush" Color="#FF5C5C" />
-    <SolidColorBrush x:Key="WinTintBrush" Color="#1D3A2C" />
-    <SolidColorBrush x:Key="LossTintBrush" Color="#3B2225" />
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#95A6BE" />
+    <SolidColorBrush x:Key="WinBrush" Color="#CBF76B" />
+    <SolidColorBrush x:Key="LossBrush" Color="#FF8975" />
+    <SolidColorBrush x:Key="WinTintBrush" Color="#233326" />
+    <SolidColorBrush x:Key="LossTintBrush" Color="#402931" />
     <SolidColorBrush x:Key="WinBorderBrush" Color="#2D6B4C" />
     <SolidColorBrush x:Key="LossBorderBrush" Color="#7A3338" />
     <SolidColorBrush x:Key="WarningBrush" Color="#E0A84A" />
-    <SolidColorBrush x:Key="AccentBrush" Color="#3DDC84" />
-    <SolidColorBrush x:Key="AccentDarkBrush" Color="#101216" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#CBF76B" />
+    <SolidColorBrush x:Key="AccentDarkBrush" Color="#070E1C" />
 
     <!-- Font sizes (updated at runtime by the text-size setting) -->
     <sys:Double x:Key="BaseFontSize">13</sys:Double>
@@ -38,58 +38,58 @@
     <!-- Text styles -->
     <Style x:Key="StatLabelStyle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="{DynamicResource LabelFontSize}" />
-        <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
 
     <Style x:Key="HeroStatValueStyle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="{DynamicResource HeroStatFontSize}" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="Margin" Value="0,2,0,0" />
     </Style>
 
     <Style x:Key="StatValueStyle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="{DynamicResource StatFontSize}" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="Margin" Value="0,4,0,0" />
     </Style>
 
     <Style x:Key="StatSecondaryValueStyle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="{DynamicResource StatSecondaryFontSize}" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="Margin" Value="0,4,0,0" />
     </Style>
 
     <Style x:Key="ViewTitleStyle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="{DynamicResource ViewTitleFontSize}" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
     </Style>
 
     <Style x:Key="SectionLabelStyle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="{DynamicResource LabelFontSize}" />
-        <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
 
     <Style x:Key="BodySecondaryStyle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="{DynamicResource BaseFontSize}" />
-        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
     </Style>
 
     <Style x:Key="SmallMutedStyle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="{DynamicResource SmallFontSize}" />
-        <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
     </Style>
 
     <!-- Buttons -->
     <Style x:Key="SecondaryButtonStyle" TargetType="Button">
-        <Setter Property="Background" Value="{StaticResource SurfaceAltBrush}" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+        <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="14,8" />
         <Setter Property="FontSize" Value="{DynamicResource BaseFontSize}" />
@@ -111,7 +111,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource SurfaceHoverBrush}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="#1B1F25" />
@@ -127,7 +127,7 @@
 
     <Style x:Key="GhostButtonStyle" TargetType="Button">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Padding" Value="10,6" />
         <Setter Property="FontSize" Value="{DynamicResource SmallFontSize}" />
@@ -147,8 +147,8 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource SurfaceHoverBrush}" />
-                            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="#1B1F25" />
@@ -163,8 +163,8 @@
     </Style>
 
     <Style x:Key="AccentButtonStyle" TargetType="Button">
-        <Setter Property="Background" Value="{StaticResource AccentBrush}" />
-        <Setter Property="Foreground" Value="{StaticResource AccentDarkBrush}" />
+        <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AccentDarkBrush}" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Padding" Value="14,8" />
         <Setter Property="FontSize" Value="{DynamicResource BaseFontSize}" />
@@ -242,7 +242,7 @@
         <Setter Property="Width" Value="46" />
         <Setter Property="Height" Value="36" />
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="FontFamily" Value="Segoe MDL2 Assets" />
         <Setter Property="FontSize" Value="10" />
@@ -258,8 +258,8 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource SurfaceHoverBrush}" />
-                            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="#1B1F25" />
@@ -274,7 +274,7 @@
         <Setter Property="Width" Value="46" />
         <Setter Property="Height" Value="36" />
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="FontFamily" Value="Segoe MDL2 Assets" />
         <Setter Property="FontSize" Value="10" />
@@ -305,7 +305,7 @@
 
     <!-- Segmented radio button -->
     <Style x:Key="SegmentedRadioButtonStyle" TargetType="RadioButton">
-        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         <Setter Property="FontSize" Value="{DynamicResource SmallFontSize}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Cursor" Value="Hand" />
@@ -318,12 +318,12 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource SurfaceHoverBrush}" />
-                            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="#2E3540" />
-                            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Bd" Property="Opacity" Value="0.45" />
@@ -336,7 +336,7 @@
 
     <!-- Toggle switch -->
     <Style x:Key="ToggleSwitchStyle" TargetType="CheckBox">
-        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="FontSize" Value="{DynamicResource BaseFontSize}" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">
@@ -350,10 +350,10 @@
                     </StackPanel>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Track" Property="Background" Value="{StaticResource AccentBrush}" />
+                            <Setter TargetName="Track" Property="Background" Value="{DynamicResource AccentBrush}" />
                             <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right" />
                             <Setter TargetName="Thumb" Property="Margin" Value="0,0,3,0" />
-                            <Setter TargetName="Thumb" Property="Fill" Value="{StaticResource AccentDarkBrush}" />
+                            <Setter TargetName="Thumb" Property="Fill" Value="{DynamicResource AccentDarkBrush}" />
                         </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Track" Property="Opacity" Value="0.9" />
@@ -374,7 +374,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RepeatButton">
-                    <Border Height="4" CornerRadius="2" Background="{StaticResource AccentBrush}" VerticalAlignment="Center" />
+                    <Border Height="4" CornerRadius="2" Background="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -400,7 +400,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Slider">
                     <Grid Background="Transparent" VerticalAlignment="Center">
-                        <Border Height="4" CornerRadius="2" Background="{StaticResource SurfaceAltBrush}" VerticalAlignment="Center" />
+                        <Border Height="4" CornerRadius="2" Background="{DynamicResource SurfaceAltBrush}" VerticalAlignment="Center" />
                         <Track x:Name="PART_Track">
                             <Track.DecreaseRepeatButton>
                                 <RepeatButton Command="Slider.DecreaseLarge" Style="{StaticResource SliderFillStyle}" />
@@ -412,7 +412,7 @@
                                 <Thumb Width="14" Height="14">
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
-                                            <Ellipse Width="14" Height="14" Fill="{StaticResource AccentBrush}" />
+                                            <Ellipse Width="14" Height="14" Fill="{DynamicResource AccentBrush}" />
                                         </ControlTemplate>
                                     </Thumb.Template>
                                 </Thumb>
@@ -495,9 +495,9 @@
     </Style>
 
     <Style TargetType="ToolTip">
-        <Setter Property="Background" Value="{StaticResource SurfaceAltBrush}" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+        <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="8,4" />
         <Setter Property="FontSize" Value="{DynamicResource SmallFontSize}" />

@@ -2,7 +2,21 @@
 
 A lightweight Windows desktop utility that records your Rocket League match results automatically, using the official Rocket League Stats API. No BakkesMod, no cloud service, no account. Everything is stored locally in SQLite.
 
+[Download for Windows](https://github.com/sgtmarkoes/mks-match-tracker/releases/latest/download/MksMatchTracker.exe) · [Explore the themes and overlay](https://sgtmarkoes.github.io/mks-match-tracker/)
+
 ![Dashboard](docs/preview-dashboard.png)
+
+## Dashboard and tracking in v0.5.0
+
+The **Reset** button beside the Overview filters asks for confirmation. It excludes all existing matches from statistics across all periods and playlists. Match history stays intact. The reset cannot be undone.
+
+Under **Settings → General**, choose Midnight, Graphite or Ocean. Turn off subtle animations here for a stationary dashboard and overlay.
+
+**Since reset** shows all counted matches. **Current session** starts when the tracker detects Rocket League, including when you start the tracker mid-game. **Today** uses local time. Each period respects statistics resets. The playlist and period filters also control the overlay. History always includes all saved matches.
+
+Recent form shows up to ten results, newest on the right. ↑ means consecutive wins and ↓ means consecutive losses. If you switch accounts, use **Settings → Connection → Forget tracked player** before playing on the new account. First-time identification can depend on the camera target, so avoid spectating during setup.
+
+A failed database save is retried every five seconds while the tracker is open. Pending results are held in memory. Keep the tracker open until the warning clears.
 
 ## Requirements
 
@@ -33,12 +47,12 @@ The Settings view in the app shows whether the config was found, which port is u
 
 ## Mini overlay (optional)
 
-Settings → **MKS Mini Overlay** switches on a small always-on-top window that shows total wins, losses, win rate and the current win/loss streak while you play.
+**Settings → Overlay** lets you preview the tracker even with Rocket League closed. Choose any combination of wins, losses, win rate and streak. At least one must remain selected. Minimal uses a single row with arrows and no streak label or dividers. The preview uses labeled sample data if the active filters have no matches.
 
 ![Mini overlay](docs/preview-overlay.png)
 
 - It appears only while Rocket League is open and in the foreground, and stays inside the Rocket League window. It hides when you switch to another app or close the game. While the MKS window is in the foreground it stays visible so you can preview changes.
-- Drag the overlay to move it; drag its bottom-right corner to resize it. The layout adapts to the size: a single row of four stats when wide, a 2×2 grid when it is taller than it is wide, with text that scales with the window.
+- Drag the overlay to move it and use its bottom-right corner to resize. Auto layout switches between one row and two rows. Choose Horizontal or Compact to fix the layout. Lock the overlay to let mouse clicks through, then unlock it in Settings to reposition it.
 - The **Size** buttons in Settings (Small / Medium / Large) set a preset size; the opacity slider (30%–100%) controls transparency.
 - Position, size and opacity are saved in `settings.json` and restored on the next start; **Reset position** puts it back in the top-right corner of the game window.
 - It updates automatically whenever a match is recorded, from the same local data as the dashboard.
@@ -82,14 +96,14 @@ Direct download of the latest release: https://github.com/sgtmarkoes/mks-match-t
 
 ## Updates and releases (GitHub)
 
-The app checks GitHub Releases on startup (`sgtmarkoes/mks-match-tracker`) and shows an "Update available" banner with a Download button when a newer version exists. Settings -> About has a manual "Check for updates" button.
+The app checks GitHub Releases on startup (`sgtmarkoes/mks-match-tracker`) and shows an "Update available" banner with a Download button when a newer version exists. Settings → Connection → About has a manual "Check for updates" button.
 
 To publish a release:
 
-1. Bump `<Version>` in `src/MksMatchTracker/MksMatchTracker.csproj` (for example `0.3.0` -> `0.4.0`).
+1. Bump `<Version>` in `src/MksMatchTracker/MksMatchTracker.csproj` (for example `0.4.0` -> `0.5.0`).
 2. Publish a single-file self-contained build:
    `dotnet publish src/MksMatchTracker/MksMatchTracker.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o dist-single`
-3. On GitHub, create a release with tag `v0.4.0` (matching the version) and attach `dist-single/MksMatchTracker.exe` (keep the file name, the showcase download link and the update check rely on it).
+3. On GitHub, create a release with tag `v0.5.0` (matching the version) and attach `dist-single/MksMatchTracker.exe` (keep the file name, the showcase download link and the update check rely on it).
 4. Existing installs see the update on their next start and open the exe download link.
 
 The app reads the latest release from `https://api.github.com/repos/sgtmarkoes/mks-match-tracker/releases/latest`, compares `tag_name` with its own version, and prefers an `.exe` asset, then a `.zip` asset, as the download link (falling back to the release page).

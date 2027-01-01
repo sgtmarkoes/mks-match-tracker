@@ -116,7 +116,19 @@ public static class StatsApiConfigurator
             }
         }
 
-        File.WriteAllText(configPath, string.Join(newline, lines) + newline, new UTF8Encoding(false));
+        string temp = configPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.WriteAllText(temp, string.Join(newline, lines) + newline, new UTF8Encoding(false));
+            var check = StatsApiConfig.LoadFromFile(temp);
+            if (!check.Enabled) throw new InvalidDataException(check.Error ?? "Invalid Stats API configuration.");
+            if (File.Exists(configPath)) File.Replace(temp, configPath, configPath + ".mks.bak");
+            else File.Move(temp, configPath);
+        }
+        finally
+        {
+            if (File.Exists(temp)) File.Delete(temp);
+        }
         return StatsApiConfig.LoadFromFile(configPath);
     }
 }

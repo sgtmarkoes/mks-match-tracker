@@ -1,5 +1,6 @@
 <Window x:Class="MksMatchTracker.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:local="clr-namespace:MksMatchTracker"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="MKS Match Tracker"
         Width="500"
@@ -8,8 +9,8 @@
         MinHeight="520"
         WindowStyle="None"
         ResizeMode="CanResize"
-        Background="{StaticResource WindowBackgroundBrush}"
-        Foreground="{StaticResource TextPrimaryBrush}"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
         FontFamily="Segoe UI"
         FontSize="{DynamicResource BaseFontSize}"
         UseLayoutRounding="True"
@@ -27,18 +28,17 @@
                       UseAeroCaptionButtons="False" />
     </WindowChrome.WindowChrome>
 
-    <Border Background="{StaticResource WindowBackgroundBrush}"
-            BorderBrush="{StaticResource BorderBrush}"
+    <Border Background="{DynamicResource WindowBackgroundBrush}"
+            BorderBrush="{DynamicResource BorderBrush}"
             BorderThickness="1">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="44" />
-                <RowDefinition Height="32" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
             <!-- Custom title bar -->
-            <Grid Grid.Row="0" Background="{StaticResource TitleBarBrush}">
+            <Grid Grid.Row="0" Background="{DynamicResource TitleBarBrush}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
@@ -48,34 +48,17 @@
                       Background="Transparent"
                       MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
-                        <Border Width="24"
-                                Height="24"
-                                CornerRadius="6"
-                                Background="#1D2A24"
-                                BorderBrush="#2D6B4C"
-                                BorderThickness="1">
-                            <TextBlock Text="M"
-                                       FontSize="13"
-                                       FontWeight="Bold"
-                                       Foreground="{StaticResource WinBrush}"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center" />
-                        </Border>
+                        <Path Fill="{DynamicResource WinBrush}" Data="M0,18 L6,1 10,1 17,10 26,1 31,1 25,18 20,18 23,9 16,16 9,8 5,18 Z" />
                         <TextBlock Text="MKS Match Tracker"
                                    FontSize="{DynamicResource TitleFontSize}"
                                    FontWeight="SemiBold"
-                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
                                    VerticalAlignment="Center"
                                    Margin="10,0,0,0" />
                     </StackPanel>
                 </Grid>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
-                    <Button x:Name="SettingsButton"
-                            Style="{StaticResource TitleBarButtonStyle}"
-                            Content="&#xE713;"
-                            ToolTip="Settings"
-                            Click="SettingsButton_Click" />
                     <Button x:Name="MinimizeButton"
                             Style="{StaticResource TitleBarButtonStyle}"
                             Content="&#xE921;"
@@ -93,98 +76,49 @@
                             Click="CloseButton_Click" />
                 </StackPanel>
             </Grid>
-
-            <!-- Connection and match status -->
-            <Border Grid.Row="1"
-                    Background="{StaticResource StatusBarBrush}"
-                    BorderBrush="{StaticResource SeparatorBrush}"
-                    BorderThickness="0,1,0,1"
-                    Padding="14,0">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Ellipse x:Name="StatusDot"
-                                 Width="6"
-                                 Height="6"
-                                 Fill="{StaticResource TextMutedBrush}"
-                                 VerticalAlignment="Center" />
-                        <TextBlock x:Name="StatusText"
-                                   Text="Rocket League not running"
-                                   FontSize="{DynamicResource SmallFontSize}"
-                                   Foreground="{StaticResource TextSecondaryBrush}"
-                                   Margin="8,0,0,0"
-                                   VerticalAlignment="Center"
-                                   TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
-
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
-                        <Ellipse x:Name="ApiDot"
-                                 Width="6"
-                                 Height="6"
-                                 Fill="{StaticResource TextMutedBrush}"
-                                 VerticalAlignment="Center" />
-                        <TextBlock x:Name="ApiStatusText"
-                                   Text="Disconnected"
-                                   FontSize="{DynamicResource SmallFontSize}"
-                                   Foreground="{StaticResource TextMutedBrush}"
-                                   Margin="6,0,0,0"
-                                   VerticalAlignment="Center" />
-                    </StackPanel>
-                </Grid>
-            </Border>
-
-            <!-- Views -->
-            <Grid Grid.Row="2">
-                <!-- Dashboard -->
-                <ScrollViewer x:Name="DashboardView"
-                              VerticalScrollBarVisibility="Auto"
-                              HorizontalScrollBarVisibility="Disabled">
-                    <Grid Margin="22,20,22,22">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-
-                        <Grid Grid.Row="0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                <TextBlock Text="Overview" Style="{StaticResource ViewTitleStyle}" />
-                                <TextBlock Text="Your Rocket League record, updated automatically."
-                                           Style="{StaticResource SmallMutedStyle}"
-                                           Margin="0,4,0,0"
-                                           TextWrapping="Wrap" />
+            <Grid Grid.Row="1">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="48"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,1,0">
+                    <DockPanel LastChildFill="False">
+                        <Button DockPanel.Dock="Top" x:Name="Nav0" ToolTip="Overview" AutomationProperties.Name="Overview"
+                                Style="{StaticResource GhostButtonStyle}" FontFamily="Segoe MDL2 Assets" FontSize="18" Height="50"
+                                Content="&#xE9D2;" Click="BackButton_Click"/>
+                        <Button DockPanel.Dock="Top" x:Name="Nav1" ToolTip="Match history" AutomationProperties.Name="Match history"
+                                Style="{StaticResource GhostButtonStyle}" FontFamily="Segoe MDL2 Assets" FontSize="18" Height="50"
+                                Content="&#xE81C;" Click="HistoryButton_Click"/>
+                        <Button DockPanel.Dock="Bottom" x:Name="Nav2" ToolTip="Settings" AutomationProperties.Name="Settings"
+                                Style="{StaticResource GhostButtonStyle}" FontFamily="Segoe MDL2 Assets" FontSize="18" Height="50"
+                                Content="&#xE713;" Click="SettingsButton_Click"/>
+                    </DockPanel>
+                </Border>
+                <Grid Grid.Column="1">
+                <ScrollViewer x:Name="DashboardView" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="20,14,20,16">
+                        <DockPanel>
+                            <TextBlock Text="Overview" Style="{StaticResource ViewTitleStyle}" Margin="0,0,12,0"/>
+                            <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <DockPanel HorizontalAlignment="Right">
+                                    <Ellipse x:Name="StatusDot" Width="8" Height="8" Margin="0,0,6,0"/>
+                                    <TextBlock x:Name="StatusText" TextWrapping="Wrap" FontSize="{DynamicResource SmallFontSize}"/>
+                                </DockPanel>
+                                <TextBlock x:Name="ApiStatusText" HorizontalAlignment="Right" FontSize="{DynamicResource SmallFontSize}"/>
                             </StackPanel>
-                            <StackPanel Grid.Column="1"
-                                        Orientation="Horizontal"
-                                        VerticalAlignment="Top"
-                                        Margin="8,0,-8,0">
-                                <Button x:Name="QuickResetButton"
-                                        Style="{StaticResource GhostButtonStyle}"
-                                        Content="Reset stats"
-                                        ToolTip="Reset all statistics"
-                                        Click="QuickResetButton_Click" />
-                                <Button Style="{StaticResource GhostButtonStyle}"
-                                        Content="Match history  →"
-                                        Click="HistoryButton_Click" />
-                            </StackPanel>
-                        </Grid>
-
+                        </DockPanel>
+                        <DockPanel Margin="-10,6,0,0">
+                            <Button DockPanel.Dock="Right" VerticalAlignment="Top" x:Name="QuickReset" Style="{StaticResource GhostButtonStyle}"
+                                    Content="↺  Reset" ToolTip="Reset all statistics across all playlists. Keep match history."
+                                    AutomationProperties.Name="Reset all statistics" Click="ResetStatsButton_Click"/>
+                            <WrapPanel>
+                            <Button x:Name="PeriodButton" Style="{StaticResource GhostButtonStyle}" Click="Period_Click"/>
+                            <Button x:Name="PlaylistButton" Style="{StaticResource GhostButtonStyle}" Click="Playlist_Click"/>
+                            </WrapPanel>
+                        </DockPanel>
+                        <TextBlock x:Name="TrackingWarning" TextWrapping="Wrap" Foreground="{DynamicResource WarningBrush}" Visibility="Collapsed"/>
                         <TextBlock x:Name="DashboardNoticeText"
                                    Grid.Row="1"
                                    Text=""
                                    Style="{StaticResource SmallMutedStyle}"
-                                   Foreground="{StaticResource WinBrush}"
+                                   Foreground="{DynamicResource WinBrush}"
                                    Margin="0,10,0,0"
                                    TextWrapping="Wrap"
                                    Visibility="Collapsed" />
@@ -192,8 +126,8 @@
                         <Border x:Name="DashboardUpdateBanner"
                                 Grid.Row="2"
                                 Margin="0,12,0,0"
-                                Background="{StaticResource SurfaceAltBrush}"
-                                BorderBrush="{StaticResource WinBorderBrush}"
+                                Background="{DynamicResource SurfaceAltBrush}"
+                                BorderBrush="{DynamicResource WinBorderBrush}"
                                 BorderThickness="1"
                                 CornerRadius="6"
                                 Padding="10,8"
@@ -207,7 +141,7 @@
                                            Grid.Column="0"
                                            Text=""
                                            Style="{StaticResource SmallMutedStyle}"
-                                           Foreground="{StaticResource TextPrimaryBrush}"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"
                                            VerticalAlignment="Center"
                                            TextWrapping="Wrap" />
                                 <Button Grid.Column="1"
@@ -222,8 +156,8 @@
                         <Border x:Name="DashboardApiHint"
                                 Grid.Row="3"
                                 Margin="0,12,0,0"
-                                Background="{StaticResource SurfaceAltBrush}"
-                                BorderBrush="{StaticResource BorderBrush}"
+                                Background="{DynamicResource SurfaceAltBrush}"
+                                BorderBrush="{DynamicResource BorderBrush}"
                                 BorderThickness="1"
                                 CornerRadius="6"
                                 Padding="10,8"
@@ -236,7 +170,7 @@
                                 <TextBlock Grid.Column="0"
                                            Text="Stats API is disabled — matches won't be tracked."
                                            Style="{StaticResource SmallMutedStyle}"
-                                           Foreground="{StaticResource WarningBrush}"
+                                           Foreground="{DynamicResource WarningBrush}"
                                            VerticalAlignment="Center"
                                            TextWrapping="Wrap" />
                                 <Button Grid.Column="1"
@@ -247,192 +181,60 @@
                                         Click="EnableStatsApiButton_Click" />
                             </Grid>
                         </Border>
-
-                        <!-- Statistics tiles -->
-                        <StackPanel Grid.Row="4" Margin="0,18,0,0">
-                            <!-- Win rate hero -->
-                            <Border Background="{StaticResource SurfaceBrush}"
-                                    BorderBrush="{StaticResource BorderBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="10"
-                                    Padding="18,16,18,16">
-                                <StackPanel>
-                                    <TextBlock Text="WIN RATE" Style="{StaticResource StatLabelStyle}" />
-                                    <TextBlock x:Name="WinRateValue"
-                                               Text="0.0%"
-                                               Style="{StaticResource HeroStatValueStyle}" />
-                                    <Border x:Name="WinLossBar"
-                                            Height="6"
-                                            Margin="0,12,0,0"
-                                            CornerRadius="3"
-                                            Background="{StaticResource SurfaceAltBrush}">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition x:Name="WinBarColumn" Width="0*" />
-                                                <ColumnDefinition x:Name="BarGapColumn" Width="0" />
-                                                <ColumnDefinition x:Name="LossBarColumn" Width="0*" />
-                                            </Grid.ColumnDefinitions>
-                                            <Border Grid.Column="0"
-                                                    Background="{StaticResource WinBrush}"
-                                                    CornerRadius="3" />
-                                            <Border Grid.Column="2"
-                                                    Background="{StaticResource LossBrush}"
-                                                    CornerRadius="3" />
-                                        </Grid>
-                                    </Border>
-                                    <TextBlock x:Name="WinLossSummaryText"
-                                               Text="0 wins · 0 losses"
-                                               Style="{StaticResource SmallMutedStyle}"
-                                               Margin="0,9,0,0" />
+                        <Viewbox Stretch="Uniform" MaxHeight="270" Margin="0,12,0,12">
+                            <Canvas Width="560" Height="210">
+                                <Path x:Name="Ring" StrokeThickness="12" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                <Path x:Name="Progress" Stroke="{DynamicResource WinBrush}" StrokeThickness="12" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                <StackPanel Width="206" Canvas.Top="61">
+                                    <TextBlock x:Name="WinRateValue" FontSize="45" FontWeight="Bold" HorizontalAlignment="Center"/>
+                                    <TextBlock Text="WIN RATE" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                    <TextBlock x:Name="MatchCount" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13" Margin="0,23,0,0" HorizontalAlignment="Center"/>
                                 </StackPanel>
-                            </Border>
-
-                            <!-- Wins / Losses -->
-                            <Grid Margin="0,10,0,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="10" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-
-                                <Border Grid.Column="0"
-                                        Background="{StaticResource WinTintBrush}"
-                                        BorderBrush="{StaticResource WinBorderBrush}"
-                                        BorderThickness="1"
-                                        CornerRadius="8"
-                                        Padding="14,12,14,12">
-                                    <StackPanel>
-                                        <TextBlock Text="WINS"
-                                                   Style="{StaticResource StatLabelStyle}"
-                                                   Foreground="{StaticResource TextSecondaryBrush}" />
-                                        <TextBlock x:Name="WinsValue"
-                                                   Text="0"
-                                                   Style="{StaticResource StatValueStyle}"
-                                                   Foreground="{StaticResource WinBrush}" />
-                                    </StackPanel>
-                                </Border>
-
-                                <Border Grid.Column="2"
-                                        Background="{StaticResource LossTintBrush}"
-                                        BorderBrush="{StaticResource LossBorderBrush}"
-                                        BorderThickness="1"
-                                        CornerRadius="8"
-                                        Padding="14,12,14,12">
-                                    <StackPanel>
-                                        <TextBlock Text="LOSSES"
-                                                   Style="{StaticResource StatLabelStyle}"
-                                                   Foreground="{StaticResource TextSecondaryBrush}" />
-                                        <TextBlock x:Name="LossesValue"
-                                                   Text="0"
-                                                   Style="{StaticResource StatValueStyle}"
-                                                   Foreground="{StaticResource LossBrush}" />
-                                    </StackPanel>
-                                </Border>
-                            </Grid>
-
-                            <!-- Streaks -->
-                            <Grid Margin="0,10,0,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="10" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-
-                                <Border x:Name="CurrentStreakTile"
-                                        Grid.Column="0"
-                                        Background="{StaticResource SurfaceBrush}"
-                                        BorderBrush="{StaticResource BorderBrush}"
-                                        BorderThickness="1"
-                                        CornerRadius="8"
-                                        Padding="14,12,14,12">
-                                    <StackPanel>
-                                        <TextBlock x:Name="CurrentStreakLabel"
-                                                   Text="CURRENT STREAK"
-                                                   Style="{StaticResource StatLabelStyle}"
-                                                   Foreground="{StaticResource TextSecondaryBrush}" />
-                                        <TextBlock x:Name="CurrentStreakValue"
-                                                   Text="—"
-                                                   Style="{StaticResource StatSecondaryValueStyle}" />
-                                        <TextBlock x:Name="CurrentStreakDetail"
-                                                   Text="No matches yet"
-                                                   Style="{StaticResource SmallMutedStyle}"
-                                                   Foreground="{StaticResource TextSecondaryBrush}"
-                                                   Margin="0,2,0,0"
-                                                   TextTrimming="CharacterEllipsis" />
-                                    </StackPanel>
-                                </Border>
-
-                                <Border x:Name="HighestStreakTile"
-                                        Grid.Column="2"
-                                        Background="{StaticResource WinTintBrush}"
-                                        BorderBrush="{StaticResource WinBorderBrush}"
-                                        BorderThickness="1"
-                                        CornerRadius="8"
-                                        Padding="14,12,14,12">
-                                    <StackPanel>
-                                        <TextBlock Text="BEST WIN STREAK"
-                                                   Style="{StaticResource StatLabelStyle}"
-                                                   Foreground="{StaticResource TextSecondaryBrush}" />
-                                        <TextBlock x:Name="HighestStreakValue"
-                                                   Text="0"
-                                                   Style="{StaticResource StatSecondaryValueStyle}"
-                                                   Foreground="{StaticResource WinBrush}" />
-                                        <TextBlock x:Name="HighestStreakDetail"
-                                                   Text="No wins yet"
-                                                   Style="{StaticResource SmallMutedStyle}"
-                                                   Foreground="{StaticResource TextSecondaryBrush}"
-                                                   Margin="0,2,0,0"
-                                                   TextTrimming="CharacterEllipsis" />
-                                    </StackPanel>
-                                </Border>
-                            </Grid>
-                        </StackPanel>
-
-                        <!-- Last recorded match -->
-                        <Border Grid.Row="5"
-                                Margin="0,18,0,0"
-                                BorderBrush="{StaticResource SeparatorBrush}"
-                                BorderThickness="0,1,0,0"
-                                Padding="0,14,0,0">
+                                <StackPanel Canvas.Left="245" Canvas.Top="4" Width="315">
+                                    <UniformGrid Columns="2">
+                                        <StackPanel>
+                                            <Viewbox Height="76" StretchDirection="DownOnly"><TextBlock x:Name="WinsValue" FontWeight="SemiBold" FontSize="66" Foreground="{DynamicResource WinBrush}"/></Viewbox>
+                                            <TextBlock Text="WINS" HorizontalAlignment="Center" FontWeight="SemiBold" FontSize="16"/>
+                                        </StackPanel>
+                                        <StackPanel>
+                                            <Viewbox Height="76" StretchDirection="DownOnly"><TextBlock x:Name="LossesValue" FontWeight="SemiBold" FontSize="66" Foreground="{DynamicResource LossBrush}"/></Viewbox>
+                                            <TextBlock Text="LOSSES" HorizontalAlignment="Center" FontWeight="SemiBold" FontSize="16"/>
+                                        </StackPanel>
+                                    </UniformGrid>
+                                    <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,18"/>
+                                    <Grid><TextBlock Text="Current streak" FontSize="16"/><TextBlock x:Name="CurrentStreakValue" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Right"/></Grid>
+                                    <Grid Margin="0,12,0,0"><TextBlock Text="Best win streak" FontSize="16"/><TextBlock x:Name="HighestStreakValue" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Right"/></Grid>
+                                </StackPanel>
+                            </Canvas>
+                        </Viewbox>
+                        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1" Padding="0,12">
                             <StackPanel>
-                                <TextBlock Text="LAST MATCH" Style="{StaticResource SectionLabelStyle}" />
-                                <Grid Margin="0,8,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-
-                                    <Border x:Name="LastResultBadge"
-                                            Grid.Column="0"
-                                            CornerRadius="4"
-                                            Padding="7,3"
-                                            Background="{StaticResource SurfaceAltBrush}"
-                                            BorderBrush="{StaticResource BorderBrush}"
-                                            BorderThickness="1"
-                                            VerticalAlignment="Center">
-                                        <TextBlock x:Name="LastResultText"
-                                                   Text="—"
-                                                   FontSize="{DynamicResource LabelFontSize}"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="{StaticResource TextMutedBrush}" />
-                                    </Border>
-                                    <TextBlock x:Name="LastMatchText"
-                                               Grid.Column="1"
-                                               Text="No matches recorded yet."
-                                               Style="{StaticResource BodySecondaryStyle}"
-                                               Margin="10,0,8,0"
-                                               VerticalAlignment="Center"
-                                               TextTrimming="CharacterEllipsis" />
-                                    <TextBlock x:Name="LastMatchTime"
-                                               Grid.Column="2"
-                                               Text=""
-                                               Style="{StaticResource SmallMutedStyle}"
-                                               VerticalAlignment="Center" />
-                                </Grid>
+                                <TextBlock Text="RECENT FORM" Style="{StaticResource SectionLabelStyle}" Margin="0,0,0,6"/>
+                                <UniformGrid x:Name="FormStrip" Columns="10" Rows="1"/>
                             </StackPanel>
                         </Border>
-                    </Grid>
+                        <Grid Margin="0,6,0,0">
+                            <TextBlock Text="RECENT MATCHES" Style="{StaticResource SectionLabelStyle}" VerticalAlignment="Center"/>
+                            <Button HorizontalAlignment="Right" Style="{StaticResource GhostButtonStyle}" Content="History →" Click="HistoryButton_Click"/>
+                        </Grid>
+                        <TextBlock x:Name="EmptyText" Text="No matches in this selection" Style="{StaticResource BodySecondaryStyle}"/>
+                        <ItemsControl x:Name="Recent">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0,0,0,1" Padding="0,9">
+                                        <DockPanel>
+                                            <Border BorderBrush="{Binding BadgeForeground}" BorderThickness="3,0,0,0" Padding="8,0" Width="60">
+                                                <TextBlock Text="{Binding ResultText}" FontWeight="Bold" Foreground="{Binding BadgeForeground}"/>
+                                            </Border>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding PlayedText}" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding ScoreText}" FontWeight="SemiBold" Margin="8,0,18,0"/>
+                                            <TextBlock Text="{Binding PlaylistName}" TextTrimming="CharacterEllipsis"/>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
                 </ScrollViewer>
 
                 <!-- Match history -->
@@ -468,7 +270,7 @@
 
                     <Border Grid.Row="1"
                             Margin="0,16,0,0"
-                            BorderBrush="{StaticResource SeparatorBrush}"
+                            BorderBrush="{DynamicResource SeparatorBrush}"
                             BorderThickness="0,1,0,1"
                             Padding="0,8">
                         <Grid>
@@ -493,7 +295,7 @@
                             <ItemsControl x:Name="HistoryItems">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border BorderBrush="{StaticResource SeparatorBrush}"
+                                        <Border BorderBrush="{DynamicResource SeparatorBrush}"
                                                 BorderThickness="0,0,0,1"
                                                 Padding="0,10">
                                             <Grid>
@@ -519,11 +321,11 @@
                                                 <StackPanel Grid.Column="1" Margin="0,0,8,0">
                                                     <TextBlock Text="{Binding PlaylistName}"
                                                                FontSize="{DynamicResource SmallFontSize}"
-                                                               Foreground="{StaticResource TextPrimaryBrush}"
+                                                               Foreground="{DynamicResource TextPrimaryBrush}"
                                                                TextTrimming="CharacterEllipsis" />
                                                     <TextBlock Text="{Binding ExcludedText}"
                                                                FontSize="{DynamicResource LabelFontSize}"
-                                                               Foreground="{StaticResource TextMutedBrush}"
+                                                               Foreground="{DynamicResource TextMutedBrush}"
                                                                Margin="0,2,0,0"
                                                                Visibility="{Binding ExcludedVisibility}" />
                                                 </StackPanel>
@@ -531,13 +333,13 @@
                                                 <TextBlock Grid.Column="2"
                                                            Text="{Binding ScoreText}"
                                                            FontSize="{DynamicResource SmallFontSize}"
-                                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                                           Foreground="{DynamicResource TextSecondaryBrush}"
                                                            HorizontalAlignment="Right"
                                                            VerticalAlignment="Top" />
                                                 <TextBlock Grid.Column="3"
                                                            Text="{Binding PlayedText}"
                                                            FontSize="{DynamicResource SmallFontSize}"
-                                                           Foreground="{StaticResource TextMutedBrush}"
+                                                           Foreground="{DynamicResource TextMutedBrush}"
                                                            HorizontalAlignment="Right"
                                                            VerticalAlignment="Top" />
                                             </Grid>
@@ -554,7 +356,7 @@
                                 <TextBlock Text="No matches yet"
                                            FontSize="{DynamicResource DialogTitleFontSize}"
                                            FontWeight="SemiBold"
-                                           Foreground="{StaticResource TextPrimaryBrush}"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"
                                            HorizontalAlignment="Center" />
                                 <TextBlock Text="Play a Rocket League match while MKS Match Tracker is running. Completed results will appear here automatically."
                                            Style="{StaticResource SmallMutedStyle}"
@@ -591,17 +393,41 @@
                                        VerticalAlignment="Center" />
                         </Grid>
 
+                        <WrapPanel Margin="0,14,0,0">
+                            <RadioButton x:Name="GeneralTab" GroupName="SettingsPage" Style="{StaticResource SegmentedRadioButtonStyle}" Content="General" Tag="0" Checked="SettingsPage_Checked"/>
+                            <RadioButton x:Name="OverlayTab" GroupName="SettingsPage" Style="{StaticResource SegmentedRadioButtonStyle}" Content="Overlay" Tag="1" Checked="SettingsPage_Checked"/>
+                            <RadioButton x:Name="DataTab" GroupName="SettingsPage" Style="{StaticResource SegmentedRadioButtonStyle}" Content="Data" Tag="2" Checked="SettingsPage_Checked"/>
+                            <RadioButton x:Name="ConnectionTab" GroupName="SettingsPage" Style="{StaticResource SegmentedRadioButtonStyle}" Content="Connection" Tag="3" Checked="SettingsPage_Checked"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="SettingsNoticeText"
+                                   Text=""
+                                   Style="{StaticResource SmallMutedStyle}"
+                                   Foreground="{DynamicResource WinBrush}"
+                                   Margin="0,12,0,0"
+                                   TextWrapping="Wrap"
+                                   Visibility="Collapsed" />
+                        <StackPanel x:Name="GeneralPage">
                         <TextBlock Text="APPEARANCE" Style="{StaticResource SectionLabelStyle}" Margin="0,22,0,0" />
 
-                        <Border BorderBrush="{StaticResource SeparatorBrush}" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,14,0,0">
+                        <Border BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,14,0,0">
                             <StackPanel>
-                                <TextBlock Text="Text size" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                <TextBlock Text="Color theme" FontWeight="SemiBold"/>
+                                <WrapPanel Margin="0,8,0,14">
+                                    <RadioButton x:Name="MidnightTheme" Content="Midnight" Tag="Midnight" GroupName="Palette" Style="{StaticResource SegmentedRadioButtonStyle}" Checked="Theme_Checked"/>
+                                    <RadioButton x:Name="GraphiteTheme" Content="Graphite" Tag="Graphite" GroupName="Palette" Style="{StaticResource SegmentedRadioButtonStyle}" Checked="Theme_Checked"/>
+                                    <RadioButton x:Name="OceanTheme" Content="Ocean" Tag="Ocean" GroupName="Palette" Style="{StaticResource SegmentedRadioButtonStyle}" Checked="Theme_Checked"/>
+                                </WrapPanel>
+                                <DockPanel Margin="0,0,0,16">
+                                    <CheckBox DockPanel.Dock="Right" x:Name="MotionToggle" AutomationProperties.Name="Animations" Style="{StaticResource ToggleSwitchStyle}" Click="Motion_Click"/>
+                                    <TextBlock Text="Subtle animations" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                </DockPanel>
+                                <TextBlock Text="Text size" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                                 <TextBlock Text="Adjust the size of text across the app."
                                            Style="{StaticResource SmallMutedStyle}"
                                            Margin="0,3,0,8"
                                            TextWrapping="Wrap" />
-                                <Border Background="{StaticResource SurfaceBrush}"
-                                        BorderBrush="{StaticResource BorderBrush}"
+                                <Border Background="{DynamicResource SurfaceBrush}"
+                                        BorderBrush="{DynamicResource BorderBrush}"
                                         BorderThickness="1"
                                         CornerRadius="8"
                                         Padding="3"
@@ -630,15 +456,15 @@
                             </StackPanel>
                         </Border>
 
-                        <Border BorderBrush="{StaticResource SeparatorBrush}" BorderThickness="0,1,0,0" Margin="0,14,0,0" Padding="0,14,0,0">
+                        <Border BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0,1,0,0" Margin="0,14,0,0" Padding="0,14,0,0">
                             <StackPanel>
-                                <TextBlock Text="Window size" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                <TextBlock Text="Window size" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                                 <TextBlock Text="Choose how much space the window uses on screen."
                                            Style="{StaticResource SmallMutedStyle}"
                                            Margin="0,3,0,8"
                                            TextWrapping="Wrap" />
-                                <Border Background="{StaticResource SurfaceBrush}"
-                                        BorderBrush="{StaticResource BorderBrush}"
+                                <Border Background="{DynamicResource SurfaceBrush}"
+                                        BorderBrush="{DynamicResource BorderBrush}"
                                         BorderThickness="1"
                                         CornerRadius="8"
                                         Padding="3"
@@ -669,14 +495,14 @@
 
                         <TextBlock Text="BEHAVIOR" Style="{StaticResource SectionLabelStyle}" Margin="0,24,0,0" />
 
-                        <Border BorderBrush="{StaticResource SeparatorBrush}" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,14,0,0">
+                        <Border BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,14,0,0">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0" Margin="0,0,12,0">
-                                    <TextBlock Text="Start with Windows" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                    <TextBlock Text="Start with Windows" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                                     <TextBlock Text="Launch MKS Match Tracker automatically when you sign in."
                                                Style="{StaticResource SmallMutedStyle}"
                                                Margin="0,3,0,0"
@@ -690,14 +516,14 @@
                             </Grid>
                         </Border>
 
-                        <Border BorderBrush="{StaticResource SeparatorBrush}" BorderThickness="0,1,0,0" Margin="0,14,0,0" Padding="0,14,0,0">
+                        <Border BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0,1,0,0" Margin="0,14,0,0" Padding="0,14,0,0">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0" Margin="0,0,12,0">
-                                    <TextBlock Text="Minimize to system tray" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                    <TextBlock Text="Minimize to system tray" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                                     <TextBlock Text="Hide the window to the system tray when minimized."
                                                Style="{StaticResource SmallMutedStyle}"
                                                Margin="0,3,0,0"
@@ -711,9 +537,11 @@
                             </Grid>
                         </Border>
 
+                        </StackPanel>
+                        <StackPanel Visibility="Collapsed" x:Name="OverlayPage">
                         <TextBlock Text="OVERLAY" Style="{StaticResource SectionLabelStyle}" Margin="0,24,0,0" />
 
-                        <Border BorderBrush="{StaticResource SeparatorBrush}" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,14,0,0">
+                        <Border BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,14,0,0">
                             <StackPanel>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -721,7 +549,7 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0" Margin="0,0,12,0">
-                                        <TextBlock Text="MKS Mini Overlay" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                        <TextBlock Text="MKS Mini Overlay" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                                         <TextBlock Text="Show a small always-on-top stats window over Rocket League while the game is open. It is a normal Windows window; nothing is injected into the game."
                                                    Style="{StaticResource SmallMutedStyle}"
                                                    Margin="0,3,0,0"
@@ -734,7 +562,48 @@
                                               Click="OverlayToggle_Click" />
                                 </Grid>
 
-                                <StackPanel x:Name="OverlayOptionsPanel" Margin="0,14,0,0" Visibility="Collapsed">
+                                <StackPanel x:Name="OverlayOptionsPanel" Margin="0,14,0,0">
+                                    <TextBlock x:Name="PreviewCaption" Style="{StaticResource SmallMutedStyle}"/>
+                                    <Border Background="{DynamicResource SurfaceHoverBrush}" CornerRadius="7" Margin="0,6,0,12" Padding="12">
+                                        <Viewbox MaxHeight="110" StretchDirection="DownOnly">
+                                            <local:OverlayStrip x:Name="PreviewStrip"/>
+                                        </Viewbox>
+                                    </Border>
+                                    <WrapPanel Margin="0,0,0,12">
+                                        <WrapPanel.Resources>
+                                            <Style TargetType="CheckBox">
+                                                <Setter Property="Cursor" Value="Hand"/>
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="CheckBox">
+                                                            <Border x:Name="Tile" CornerRadius="5" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" Padding="9,5" Background="{DynamicResource SurfaceBrush}">
+                                                                <StackPanel Orientation="Horizontal">
+                                                                    <TextBlock x:Name="Mark" Text="+" Width="17" Foreground="{DynamicResource TextMutedBrush}"/>
+                                                                    <ContentPresenter/>
+                                                                </StackPanel>
+                                                            </Border>
+                                                            <ControlTemplate.Triggers>
+                                                                <Trigger Property="IsChecked" Value="True">
+                                                                    <Setter TargetName="Tile" Property="Background" Value="{DynamicResource WinTintBrush}"/>
+                                                                    <Setter TargetName="Mark" Property="Text" Value="✓"/>
+                                                                    <Setter TargetName="Mark" Property="Foreground" Value="{DynamicResource WinBrush}"/>
+                                                                </Trigger>
+                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                    <Setter TargetName="Tile" Property="BorderBrush" Value="{DynamicResource WinBrush}"/>
+                                                                </Trigger>
+                                                            </ControlTemplate.Triggers>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </Style>
+                                        </WrapPanel.Resources>
+                                        <CheckBox x:Name="MetricWins" Content="Wins" Margin="0,3,14,3" Foreground="{DynamicResource TextPrimaryBrush}" Click="Metrics_Click"/>
+                                        <CheckBox x:Name="MetricLosses" Content="Losses" Margin="0,3,14,3" Foreground="{DynamicResource TextPrimaryBrush}" Click="Metrics_Click"/>
+                                        <CheckBox x:Name="MetricWinRate" Content="Win rate" Margin="0,3,14,3" Foreground="{DynamicResource TextPrimaryBrush}" Click="Metrics_Click"/>
+                                        <CheckBox x:Name="MetricStreak" Content="Streak" Margin="0,3,14,3" Foreground="{DynamicResource TextPrimaryBrush}" Click="Metrics_Click"/>
+                                    </WrapPanel>
+                                    <CheckBox x:Name="LockOverlay" Content="Lock overlay and let clicks through" Margin="0,0,0,6" Foreground="{DynamicResource TextPrimaryBrush}" Click="LockOverlay_Click"/>
+                                    <Button x:Name="LayoutButton" Margin="-9,0,0,8" HorizontalAlignment="Left" Style="{StaticResource GhostButtonStyle}" Click="Layout_Click"/>
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
@@ -743,7 +612,7 @@
                                         <TextBlock Grid.Column="0"
                                                    Text="Opacity"
                                                    FontWeight="SemiBold"
-                                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}"
                                                    VerticalAlignment="Center" />
                                         <TextBlock x:Name="OverlayOpacityValueText"
                                                    Grid.Column="1"
@@ -767,7 +636,7 @@
                                         <TextBlock Grid.Column="0"
                                                    Text="Size"
                                                    FontWeight="SemiBold"
-                                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}"
                                                    VerticalAlignment="Center" />
                                         <StackPanel Grid.Column="1" Orientation="Horizontal">
                                             <Button Content="Small"
@@ -781,7 +650,7 @@
                                                     Click="OverlaySizeLarge_Click" />
                                         </StackPanel>
                                     </Grid>
-                                    <TextBlock Text="The overlay appears over Rocket League while the game is in the foreground and hides when you switch to another app. Drag it to move it, drag its bottom-right corner to resize it; it switches to a 2×2 layout when it is taller than it is wide. Lower opacity values make it more transparent. Position, size and opacity are remembered. Rocket League must be in Borderless mode for the overlay to appear over the game; exclusive fullscreen blocks every normal window."
+                                    <TextBlock Text="Use Borderless mode in Rocket League. Unlock to drag or resize. Auto switches between one and two rows. Minimal hides the streak label and dividers."
                                                Style="{StaticResource SmallMutedStyle}"
                                                Margin="0,8,0,0"
                                                TextWrapping="Wrap" />
@@ -795,11 +664,13 @@
                             </StackPanel>
                         </Border>
 
+                        </StackPanel>
+                        <StackPanel Visibility="Collapsed" x:Name="DataPage">
                         <TextBlock Text="DATA" Style="{StaticResource SectionLabelStyle}" Margin="0,24,0,0" />
 
-                        <Border BorderBrush="{StaticResource SeparatorBrush}" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,14,0,0">
+                        <Border BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,14,0,0">
                             <StackPanel>
-                                <TextBlock Text="Clear match history" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                <TextBlock Text="Clear match history" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                                 <TextBlock Text="Permanently delete all recorded matches and reset wins, losses, win rate and streaks to zero."
                                            Style="{StaticResource SmallMutedStyle}"
                                            Margin="0,3,0,10"
@@ -812,9 +683,9 @@
                             </StackPanel>
                         </Border>
 
-                        <Border BorderBrush="{StaticResource SeparatorBrush}" BorderThickness="0,1,0,0" Margin="0,14,0,0" Padding="0,14,0,0">
+                        <Border BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0,1,0,0" Margin="0,14,0,0" Padding="0,14,0,0">
                             <StackPanel>
-                                <TextBlock Text="Reset all statistics" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                <TextBlock Text="Reset all statistics" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                                 <TextBlock Text="Reset wins, losses, win rate and streaks to zero. Match history stays visible, but existing matches are excluded from statistics."
                                            Style="{StaticResource SmallMutedStyle}"
                                            Margin="0,3,0,10"
@@ -827,18 +698,15 @@
                             </StackPanel>
                         </Border>
 
-                        <TextBlock x:Name="SettingsNoticeText"
-                                   Text=""
-                                   Style="{StaticResource SmallMutedStyle}"
-                                   Foreground="{StaticResource WinBrush}"
-                                   Margin="0,12,0,0"
-                                   TextWrapping="Wrap"
-                                   Visibility="Collapsed" />
 
+
+                        </StackPanel>
+                        <StackPanel Visibility="Collapsed" x:Name="ConnectionPage">
                         <TextBlock Text="CONNECTION" Style="{StaticResource SectionLabelStyle}" Margin="0,24,0,0" />
 
-                        <Border BorderBrush="{StaticResource SeparatorBrush}" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,14,0,0">
+                        <Border BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,14,0,0">
                             <StackPanel>
+                                <Button HorizontalAlignment="Left" Content="Forget tracked player" Style="{StaticResource GhostButtonStyle}" Click="ForgetPlayer_Click"/>
                                 <TextBlock x:Name="StatsApiConfigText"
                                            Text="Stats API: checking configuration..."
                                            Style="{StaticResource SmallMutedStyle}"
@@ -868,7 +736,7 @@
 
                         <TextBlock Text="ABOUT" Style="{StaticResource SectionLabelStyle}" Margin="0,24,0,0" />
 
-                        <Border BorderBrush="{StaticResource SeparatorBrush}" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,14,0,0">
+                        <Border BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,14,0,0">
                             <StackPanel>
                                 <TextBlock x:Name="VersionText"
                                            Text="MKS Match Tracker"
@@ -893,8 +761,10 @@
                                 </StackPanel>
                             </StackPanel>
                         </Border>
+                        </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
+                </Grid>
             </Grid>
         </Grid>
     </Border>

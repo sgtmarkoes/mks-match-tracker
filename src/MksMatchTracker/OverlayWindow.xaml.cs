@@ -24,7 +24,7 @@ public partial class OverlayWindow : Window
     private const int GwlExStyle = -20;
     private const int WsExToolWindow = 0x00000080;
     private const int WsExNoActivate = 0x08000000;
-    private const double CompactAspectThreshold = 3.0;
+
     private static readonly IntPtr HwndTopmost = new(-1);
     private const uint SwpNoSize = 0x0001;
     private const uint SwpNoMove = 0x0002;
@@ -58,32 +58,36 @@ public partial class OverlayWindow : Window
         IntPtr handle = new WindowInteropHelper(this).Handle;
         int exStyle = GetWindowLong(handle, GwlExStyle);
         SetWindowLong(handle, GwlExStyle, exStyle | WsExToolWindow | WsExNoActivate);
+        ApplyLock();
     }
 
-    public void UpdateStats(DashboardStats stats)
+    public void ApplyLock()
     {
-        WinsValue.Text = stats.Wins.ToString(CultureInfo.InvariantCulture);
-        LossesValue.Text = stats.Losses.ToString(CultureInfo.InvariantCulture);
-        WinRateValue.Text = stats.WinRate.ToString("0.0", CultureInfo.InvariantCulture) + "%";
+        const int wsExTransparent = 0x20;
+        bool locked = _settings.Current.OverlayLocked;
+        ResizeGrip.Visibility = locked ? Visibility.Hidden : Visibility.Visible;
+        var handle = new WindowInteropHelper(this).Handle;
+        if (handle == IntPtr.Zero) return;
+        int style = GetWindowLong(handle, GwlExStyle);
+        SetWindowLong(handle, GwlExStyle, locked ? style | wsExTransparent : style & ~wsExTransparent);
+    }
 
-        if (stats.CurrentStreakOutcome is MatchOutcome outcome && stats.CurrentStreakLength > 0)
-        {
-            bool win = outcome == MatchOutcome.Win;
-            StreakValue.Text = (win ? "W " : "L ") + stats.CurrentStreakLength.ToString(CultureInfo.InvariantCulture);
-            StreakValue.Foreground = GetBrush(win ? "WinBrush" : "LossBrush");
-        }
-        else
-        {
-            StreakValue.Text = "—";
-            StreakValue.Foreground = GetBrush("TextMutedBrush");
-        }
+    private DashboardStats _stats = DashboardStats.Empty;
+    public event Action? BoundsSaved;
+
+    public void UpdateStats(DashboardStats stats, bool highlight = false)
+    {
+        _stats = stats;
+        ApplyLayout();
+        if (highlight && IsVisible && _settings.Current.Animations && SystemParameters.ClientAreaAnimation)
+            Strip.Highlight();
     }
 
     public void SetOpacity(double opacity)
     {
         double clamped = Math.Clamp(opacity, AppSettings.MinOverlayOpacity, AppSettings.MaxOverlayOpacity);
         Opacity = clamped;
-        _settings.Update(settings => settings.OverlayOpacity = clamped);
+
     }
 
     public void SetSize(double width, double height)
@@ -205,97 +209,10 @@ public partial class OverlayWindow : Window
             settings.OverlayWidth = width;
             settings.OverlayHeight = height;
         });
+        BoundsSaved?.Invoke();
     }
 
-    private void ApplyLayout()
-    {
-        double width = ActualWidth > 0 ? ActualWidth : Width;
-        double height = ActualHeight > 0 ? ActualHeight : Height;
-        if (width <= 0 || height <= 0)
-        {
-            return;
-        }
-
-        bool compact = width / height < CompactAspectThreshold;
-        double padX = Math.Clamp(height * 0.10, 6, 20);
-        double padY = Math.Clamp(height * 0.06, 4, 14);
-        Card.Padding = new Thickness(padX, padY, padX, padY + 1);
-        Card.CornerRadius = new CornerRadius(Math.Clamp(height * 0.14, 6, 20));
-
-        double headerFont = Math.Clamp(height * 0.10, 7, 12);
-        HeaderLeft.FontSize = headerFont;
-        HeaderRight.FontSize = headerFont;
-
-        double gap = Math.Clamp(height * 0.09, 5, 18);
-        double gridTop = Math.Clamp(height * 0.04, 2, 8);
-        StatsGrid.Margin = new Thickness(0, gridTop, 0, 0);
-
-        double contentHeight = height - ((padY * 2) + 1) - (headerFont * 1.35) - gridTop;
-        double cellHeight = compact ? contentHeight / 2 : contentHeight;
-        double valueFont = Math.Clamp(cellHeight * 0.42, 12, 64);
-        double labelFont = Math.Clamp(cellHeight * 0.17, 6.5, 20);
-
-        // Keep the largest value ("35.7%") inside its column on narrow windows.
-        valueFont = Math.Min(valueFont, compact ? width * 0.12 : width * 0.075);
-
-        TextBlock[] labels = { WinsLabel, LossesLabel, WinRateLabel, StreakLabel };
-        foreach (TextBlock label in labels)
-        {
-            label.FontSize = labelFont;
-        }
-
-        TextBlock[] values = { WinsValue, LossesValue, WinRateValue, StreakValue };
-        foreach (TextBlock value in values)
-        {
-            value.FontSize = valueFont;
-            value.Margin = new Thickness(0, -valueFont * 0.06, 0, 0);
-        }
-
-        double grip = Math.Clamp(height * 0.24, 16, 28);
-        ResizeGrip.Width = grip;
-        ResizeGrip.Height = grip;
-
-        if (compact)
-        {
-            Col0.Width = new GridLength(1, GridUnitType.Star);
-            Col1.Width = new GridLength(1, GridUnitType.Star);
-            Col2.Width = new GridLength(0);
-            Col3.Width = new GridLength(0);
-            Row0.Height = new GridLength(1, GridUnitType.Star);
-            Row1.Height = new GridLength(1, GridUnitType.Star);
-
-            PlaceCell(WinsCell, 0, 0, new Thickness(0), VerticalAlignment.Center);
-            PlaceCell(LossesCell, 0, 1, new Thickness(gap, 0, 0, 0), VerticalAlignment.Center);
-            PlaceCell(WinRateCell, 1, 0, new Thickness(0, gap, 0, 0), VerticalAlignment.Center);
-            PlaceCell(StreakCell, 1, 1, new Thickness(gap, gap, 0, 0), VerticalAlignment.Center);
-        }
-        else
-        {
-            Col0.Width = new GridLength(0.8, GridUnitType.Star);
-            Col1.Width = new GridLength(0.8, GridUnitType.Star);
-            Col2.Width = new GridLength(1.2, GridUnitType.Star);
-            Col3.Width = new GridLength(0.9, GridUnitType.Star);
-            Row0.Height = new GridLength(1, GridUnitType.Star);
-            Row1.Height = new GridLength(0);
-
-            PlaceCell(WinsCell, 0, 0, new Thickness(0), VerticalAlignment.Bottom);
-            PlaceCell(LossesCell, 0, 1, new Thickness(gap, 0, 0, 0), VerticalAlignment.Bottom);
-            PlaceCell(WinRateCell, 0, 2, new Thickness(gap, 0, 0, 0), VerticalAlignment.Bottom);
-            PlaceCell(StreakCell, 0, 3, new Thickness(gap, 0, 0, 0), VerticalAlignment.Bottom);
-        }
-    }
-
-    private static void PlaceCell(Border cell, int row, int column, Thickness padding, VerticalAlignment verticalAlignment)
-    {
-        Grid.SetRow(cell, row);
-        Grid.SetColumn(cell, column);
-        cell.BorderThickness = new Thickness(padding.Left > 0 ? 1 : 0, padding.Top > 0 ? 1 : 0, 0, 0);
-        cell.Padding = padding;
-        if (cell.Child is FrameworkElement child)
-        {
-            child.VerticalAlignment = verticalAlignment;
-        }
-    }
+    public void ApplyLayout() => Strip.RenderStats(_stats, _settings.Current, Width, Height);
 
     private void Root_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
@@ -387,11 +304,6 @@ public partial class OverlayWindow : Window
         }
 
         return screen;
-    }
-
-    private Brush GetBrush(string key)
-    {
-        return TryFindResource(key) as Brush ?? Brushes.Transparent;
     }
 
     [DllImport("user32.dll")]

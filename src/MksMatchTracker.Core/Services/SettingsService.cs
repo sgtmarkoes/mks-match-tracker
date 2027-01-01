@@ -68,6 +68,10 @@ public sealed class SettingsService
             }
 
             loaded.LocalPlayerPrimaryId ??= string.Empty;
+            if (!Enum.IsDefined(loaded.Theme)) loaded.Theme = AppTheme.Midnight;
+            loaded.Metrics &= OverlayMetrics.All;
+            if (loaded.Metrics == 0) loaded.Metrics = OverlayMetrics.All;
+            if (!Enum.IsDefined(loaded.OverlayLayout)) loaded.OverlayLayout = OverlayLayout.Auto;
             if (!Enum.IsDefined(loaded.TextSize))
             {
                 loaded.TextSize = TextSizeOption.Normal;

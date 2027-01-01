@@ -14,12 +14,68 @@ public sealed class MatchTracker
     private readonly HashSet<string> _handledKeys = new(StringComparer.OrdinalIgnoreCase);
     private readonly string _sessionId = Guid.NewGuid().ToString("N");
 
+    private readonly Dictionary<string, MatchRecord> _pending = new();
+    public int PendingCount { get { lock (_gate) return _pending.Count; } }
     private ActiveMatch? _active;
+
+    public void RetryPending()
+    {
+        MatchRecord[] work;
+        lock (_gate) work = _pending.Values.ToArray();
+        foreach (var record in work)
+        {
+            try
+            {
+                bool inserted = _repository.TryInsert(record);
+                lock (_gate) _pending.Remove(record.MatchKey);
+                if (inserted) RaiseMatchRecorded(record);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Write($"Retry failed: {ex.Message}");
+                break;
+            }
+        }
+    }
+
+    public void ExpireDisconnected(DateTime utcNow)
+    {
+        bool changed;
+        lock (_gate)
+        {
+            if (_active == null || utcNow - _active.LastUpdateUtc < TimeSpan.FromSeconds(60)) return;
+            _active = null;
+            changed = UpdateStatusLocked();
+        }
+        if (changed) RaiseStatusChanged();
+    }
+
+    public void GameExited()
+    {
+        bool changed;
+        lock (_gate)
+        {
+            _active = null;
+            _offlineCooldownUntilUtc = DateTime.MinValue;
+            changed = UpdateStatusLocked();
+        }
+        if (changed) RaiseStatusChanged();
+    }
+
+    public void ForgetPlayer()
+    {
+        lock (_gate)
+        {
+            _knownLocalPrimaryId = "";
+            _settings.Update(x => x.LocalPlayerPrimaryId = "");
+            if (_active != null) _active.LocalPlayer = null;
+        }
+    }
     private int _offlineCounter;
     private string _knownLocalPrimaryId;
     private DateTime _offlineCooldownUntilUtc = DateTime.MinValue;
     private TrackerStatus _status = TrackerStatus.Idle;
-    private string _lastStatusSignature = TrackerStatus.Idle.ToString();
+
 
     public MatchTracker(MatchRepository repository, SettingsService settings)
     {
@@ -188,6 +244,7 @@ public sealed class MatchTracker
 
         lock (_gate)
         {
+            if (_active?.IsReplaySession == true && (guid.Length == 0 || guid == _active.MatchGuid)) return;
             if (guid.Length > 0)
             {
                 string key = KeyForGuid(guid);
@@ -233,6 +290,7 @@ public sealed class MatchTracker
 
         lock (_gate)
         {
+            if (_active?.IsReplaySession == true && (guid.Length == 0 || guid == _active.MatchGuid)) return;
             if (guid.Length > 0)
             {
                 string key = KeyForGuid(guid);
@@ -309,6 +367,11 @@ public sealed class MatchTracker
     {
         string guid = NormalizeGuid(data?.MatchGuid);
 
+        if (data?.WinnerTeamNum is not (0 or 1 or -1))
+            return (null, "Match skipped: no contest or missing winner. Waiting for valid data.", false);
+        if (guid.Length == 0 && _active?.MatchGuid.Length > 0)
+            return (null, "Match skipped: missing online match ID.", false);
+
         if (_active?.IsReplaySession == true)
         {
             return (null, "MatchEnded ignored during replay playback.", false);
@@ -316,11 +379,6 @@ public sealed class MatchTracker
 
         if (_active is null)
         {
-            if (guid.Length > 0)
-            {
-                _handledKeys.Add(KeyForGuid(guid));
-            }
-
             return (null, "MatchEnded ignored: no active tracked match.", false);
         }
 
@@ -369,7 +427,7 @@ public sealed class MatchTracker
         LocalPlayerIdentity? local = active.LocalPlayer;
         if (local is null)
         {
-            return (null, "Match skipped: local player was not identified.", UpdateStatusLocked());
+            return (null, "Match skipped: local player was not identified. If you switched accounts, forget the tracked player in Settings.", UpdateStatusLocked());
         }
 
         MatchOutcome outcome = winnerTeamNum.Value == local.TeamNum ? MatchOutcome.Win : MatchOutcome.Loss;
@@ -415,7 +473,8 @@ public sealed class MatchTracker
         }
         catch (Exception ex)
         {
-            return (null, $"Match could not be saved: {ex.Message}", UpdateStatusLocked());
+            _pending[record.MatchKey] = record;
+            return (null, $"Match could not be saved. Retrying while open. {ex.Message}", UpdateStatusLocked());
         }
     }
 
@@ -428,7 +487,7 @@ public sealed class MatchTracker
         {
             _offlineCooldownUntilUtc = DateTime.MinValue;
 
-            if (_active is null)
+            if (_active is null || (guid.Length == 0 && _active.MatchGuid.Length > 0))
             {
                 return;
             }
@@ -490,10 +549,10 @@ public sealed class MatchTracker
         }
         else if (explicitCandidates.Count > 1)
         {
-            PlayerData? target = ResolveTarget(players, game);
-            candidate = target is not null && explicitCandidates.Contains(target)
-                ? target
-                : explicitCandidates[0];
+            candidate = explicitCandidates.FirstOrDefault(p => _knownLocalPrimaryId.Length > 0 &&
+                string.Equals(p.PrimaryId?.Trim(), _knownLocalPrimaryId, StringComparison.OrdinalIgnoreCase))
+                ?? ResolveTarget(explicitCandidates, game);
+            if (candidate == null) return;
         }
 
         if (candidate is null && _knownLocalPrimaryId.Length > 0)
@@ -503,7 +562,9 @@ public sealed class MatchTracker
                 string.Equals(p.PrimaryId?.Trim(), _knownLocalPrimaryId, StringComparison.OrdinalIgnoreCase));
         }
 
-        candidate ??= ResolveTarget(players, game);
+        // Never replace a remembered online player with a spectator camera target.
+        if (candidate == null && (active.MatchGuid.Length == 0 || _knownLocalPrimaryId.Length == 0))
+            candidate = ResolveTarget(players, game);
         if (candidate is null)
         {
             return;
@@ -517,7 +578,7 @@ public sealed class MatchTracker
             TeamNum = candidate.TeamNum!.Value
         };
 
-        if (active.LocalPlayer.PrimaryId.Length > 0)
+        if (active.MatchGuid.Length > 0 && active.LocalPlayer.PrimaryId.Length > 0)
         {
             RememberLocalPlayer(active.LocalPlayer.PrimaryId);
         }
@@ -535,7 +596,7 @@ public sealed class MatchTracker
                 string.Equals(p.PrimaryId?.Trim(), locked.PrimaryId, StringComparison.OrdinalIgnoreCase));
         }
 
-        if (match is null && locked.Shortcut > 0)
+        if (match is null && locked.PrimaryId.Length == 0 && locked.Shortcut > 0)
         {
             match = players.FirstOrDefault(p =>
                 IsValidTeam(p.TeamNum) &&
@@ -547,6 +608,9 @@ public sealed class MatchTracker
         {
             return;
         }
+
+        if (!string.IsNullOrEmpty(locked.PrimaryId) && string.Equals(locked.PrimaryId, match.PrimaryId?.Trim(), StringComparison.OrdinalIgnoreCase))
+            locked.TeamNum = match.TeamNum!.Value;
 
         if (!string.IsNullOrWhiteSpace(match.Name))
         {
@@ -561,7 +625,7 @@ public sealed class MatchTracker
         if (locked.PrimaryId.Length == 0 && !string.IsNullOrWhiteSpace(match.PrimaryId))
         {
             locked.PrimaryId = match.PrimaryId.Trim();
-            RememberLocalPlayer(locked.PrimaryId);
+            if (active.MatchGuid.Length > 0) RememberLocalPlayer(locked.PrimaryId);
         }
     }
 
@@ -589,31 +653,17 @@ public sealed class MatchTracker
                 return byShortcut;
             }
 
-            byShortcut = players.FirstOrDefault(p => IsValidTeam(p.TeamNum) && p.Shortcut == shortcut);
-            if (byShortcut is not null)
-            {
-                return byShortcut;
-            }
+            return null;
         }
 
         if (name.Length > 0)
         {
-            PlayerData? byName = players.FirstOrDefault(p =>
+            var byName = players.Where(p =>
                 IsValidTeam(p.TeamNum) &&
                 string.Equals(p.Name?.Trim(), name, StringComparison.Ordinal) &&
-                (teamNum is not (0 or 1) || p.TeamNum == teamNum));
-            if (byName is not null)
-            {
-                return byName;
-            }
+                (teamNum is not (0 or 1) || p.TeamNum == teamNum)).Take(2).ToArray();
+            return byName.Length == 1 ? byName[0] : null;
 
-            byName = players.FirstOrDefault(p =>
-                IsValidTeam(p.TeamNum) &&
-                string.Equals(p.Name?.Trim(), name, StringComparison.Ordinal));
-            if (byName is not null)
-            {
-                return byName;
-            }
         }
 
         return null;
@@ -753,13 +803,11 @@ public sealed class MatchTracker
                 MatchGuid: _active.MatchGuid.Length > 0 ? _active.MatchGuid : null);
         }
 
-        string signature = next.ToString();
-        if (signature == _lastStatusSignature)
+        if (next == _status)
         {
             return false;
         }
 
-        _lastStatusSignature = signature;
         _status = next;
         return true;
     }

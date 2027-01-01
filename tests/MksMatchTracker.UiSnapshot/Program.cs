@@ -53,9 +53,24 @@ internal static class Program
             Render(window, Path.Combine(outputDirectory, "preview-history.png"));
 
             window.ShowView(AppView.Settings);
-            window.Height = 1420;
+            window.Height = 730;
             Flush(window);
             Render(window, Path.Combine(outputDirectory, "preview-settings.png"));
+
+            void Select(string name) =>
+                ((System.Windows.Controls.RadioButton)window.FindName(name)).IsChecked = true;
+            Select("OverlayTab");
+            Flush(window);
+            Render(window, Path.Combine(outputDirectory, "preview-overlay-settings.png"));
+            foreach (string theme in new[] { "Graphite", "Ocean", "Midnight" })
+            {
+                Select("GeneralTab");
+                Select(theme + "Theme");
+                window.ShowView(AppView.Dashboard);
+                Flush(window);
+                if (theme != "Midnight") Render(window, Path.Combine(outputDirectory, $"preview-{theme}.png"));
+                window.ShowView(AppView.Settings);
+            }
 
             var overlay = new OverlayWindow(services.Settings)
             {
@@ -81,7 +96,30 @@ internal static class Program
             overlay.SetSize(260, 150);
             Flush(overlay);
             Render(overlay, Path.Combine(outputDirectory, "preview-overlay-compact.png"));
+            services.Settings.Update(s => s.OverlayLayout = OverlayLayout.Minimal);
+            overlay.SetSize(220, 34);
+            overlay.ApplyLayout();
+            Flush(overlay);
+            Render(overlay, Path.Combine(outputDirectory, "preview-overlay-minimal.png"));
             overlay.Close();
+
+            // Exercise both confirmation paths against the temporary sample database.
+            window.ShowView(AppView.Dashboard);
+            var reset = (System.Windows.Controls.Button)window.FindName("QuickReset");
+            foreach (bool confirm in new[] { false, true })
+            {
+                window.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
+                {
+                    var dialog = app.Windows.OfType<ConfirmDialog>().Single();
+                    var button = (System.Windows.Controls.Button)dialog.FindName(confirm ? "ConfirmButton" : "CancelButton");
+                    button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                }));
+                reset.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+                Flush(window);
+                if (services.Repository.GetMatches().Count != outcomes.Count ||
+                    services.Repository.GetCountedOutcomes().Count != (confirm ? 0 : outcomes.Count))
+                    throw new InvalidOperationException("Quick reset did not preserve the expected records.");
+            }
 
             window.Close();
             app.Shutdown();

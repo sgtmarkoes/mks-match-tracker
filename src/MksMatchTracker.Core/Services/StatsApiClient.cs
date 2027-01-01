@@ -49,14 +49,22 @@ public sealed class StatsApiClient : IDisposable
     {
         lock (_gate)
         {
-            if (_task is not null)
+            if (_cts is { IsCancellationRequested: false }) return;
+            var previous = _task;
+            var priorSource = _cts;
+            var source = _cts = new CancellationTokenSource();
+            _task = Task.Run(async () =>
             {
-                return;
-            }
-
-            _cts = new CancellationTokenSource();
-            _task = Task.Run(() => RunAsync(_cts.Token));
+                if (previous != null) await previous.ConfigureAwait(false);
+                priorSource?.Dispose();
+                await RunAsync(source.Token).ConfigureAwait(false);
+            });
         }
+    }
+
+    public void Stop()
+    {
+        lock (_gate) _cts?.Cancel();
     }
 
     public void Dispose()
@@ -95,6 +103,7 @@ public sealed class StatsApiClient : IDisposable
                     IReadOnlyList<string> messages = framer.Append(buffer.AsSpan(0, read));
                     foreach (string message in messages)
                     {
+                        cancellationToken.ThrowIfCancellationRequested();
                         StatsEvent? statsEvent = StatsEventParser.Parse(message);
                         if (statsEvent is null)
                         {
